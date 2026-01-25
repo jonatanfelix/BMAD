@@ -1,0 +1,113 @@
+paths:
+  runtime_dir: "runtime"
+  models_dir: "models"
+  fonts_dir: "fonts"
+  output_dir: "runtime/jobs"
+
+settings:
+  max_retries: 3
+  face_detection_threshold: 0.7
+  framing_separation_threshold: 0.35
+  language: "id"
+  whisper_model: "small" # small, medium, large-v3
+  sampling_rate_fps: 1.0
+  min_subtitle_duration_ms: 120
+
+  ai_clipping:
+    enabled: true
+    model: "gemini-flash-latest"
+    min_duration: 30
+    max_duration: 60
+    max_clips: 1
+
+  moment_selection:
+    enabled: true
+    provider: "groq"
+    
+    prefilter:
+      segment_length_sec: 30
+      loudness_threshold: 0.70
+      density_threshold: 0.60
+      loudness_weight: 0.40
+      density_weight: 0.60
+      max_candidates: 15
+    
+    duration:
+      min_seconds: 25
+      max_seconds: 180
+      preferred_seconds: 60
+    
+    groq:
+      model: "llama-3.3-70b-versatile"
+      api_key_env: "GROQ_API_KEY"
+      temperature: 0.1
+      max_tokens: 1000
+
+    gemini:
+      enabled: true
+      model: "gemini-flash-latest"
+      temperature: 0.7
+      max_output_tokens: 1000
+      timeout_seconds: 30
+      retry_count: 2
+      fallback_strategy: "local_ranking"
+    
+    output:
+      clips_per_video: 5
+      viral_score_threshold: 0.70
+      include_reasons: true
+
+  subtitle_generation:
+    enabled: true
+    words_per_phrase: 4
+    min_phrase_duration: 0.3
+    max_phrase_duration: 2.0
+    rendering:
+      style: "highlight"  # simple | colorful | karaoke | highlight
+      font: "Arial"
+      font_size: 60
+      primary_color: "&H00FFFF"   # Yellow (Active)
+      secondary_color: "&HFFFFFF" # White (Inactive)
+      outline_color: "&H000000"   # Black
+      outline_width: 5.0          # Super Thick border -> Looks like Box
+      colorful:
+        palette: "rainbow"  # rainbow | pastel | neon
+        saturation: 0.8     # 0.0 - 1.0
+      colorful:
+        palette: "rainbow"  # rainbow | pastel | neon
+        saturation: 0.8     # 0.0 - 1.0
+      karaoke:
+        highlight_color: "&H00FFFF00" # Cyan highlight
+
+  
+  # v1.1 Hybrid Framing Config
+  framing_strategy: "AUTO_HYBRID"     # AUTO_HYBRID | FORCE_AUDIO | FORCE_ASD | FORCE_FIT_BLUR
+
+  audio_spatial_probe:
+    enabled: true
+    probe_seconds: 60                 # Skips intro (offset behavior logic to be implemented or just duration?) Spec says duration.
+                                      # Recommendation: start probe from 30s to avoid music intro
+    probe_offset_sec: 30
+    sampling_window_sec: 1.0          
+    min_rms_db_diff: 3.0              
+    min_dominance_ratio: 0.65         
+    treat_lr_too_similar_as_mono: true
+
+  asd:
+    enabled: false                    # Disabled for now (Phase 2 of v1.1)
+    backend: "light_asd"
+    confidence_threshold: 0.65
+
+  fallback:
+    default_mode: "FIT_BLUR"          # Safe fallback
+    low_confidence_mode: "FIT_BLUR"
+
+hardware:
+  device: "cuda" # or cpu
+  ffmpeg_encoder: "h264_nvenc" # libx264 for cpu
+  ffmpeg_path: "ffmpeg"
+  cuda_visible_devices: "0"
+
+logging:
+  log_level: "INFO"
+  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
