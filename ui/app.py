@@ -200,12 +200,21 @@ def get_status():
             active_running.append(job)
         # else: It's silent/zombie, so we hide it (User requested "Hilang")
 
-    return jsonify({
+    # Build response with cache-busting headers
+    response = jsonify({
         "queue_count": len(queue),
         "queue": queue,
         "running": active_running,
         "history": history
     })
+    
+    # CRITICAL: No-cache headers prevent browser from serving stale status
+    # Inspired by: BMAD-Dashboard-Fix.md - Cache-busting best practice
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    
+    return response
 
 if __name__ == '__main__':
     config = load_config()
