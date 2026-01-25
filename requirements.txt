@@ -1,0 +1,12 @@
+# Core
+yt-dlp>=2025.01.15
+opencv-contrib-python>=4.8.0
+pyyaml>=6.0
+numpy>=1.26.0,<2.0
+
+# AI / ML (Install PyTorch separately for CUDA!)
+# pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+faster-whisper>=1.0.0
+google-generativeai>=0.3.0
+python-dotenv>=1.0.0
+pysrt>=1.1.2
