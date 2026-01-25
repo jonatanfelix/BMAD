@@ -4,6 +4,11 @@ from pathlib import Path
 import time
 import yaml
 
+# Force UTF-8 for Emojis on Windows
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+
 # Add project root to path
 sys.path.append(str(Path(__file__).parent))
 
@@ -38,6 +43,17 @@ def get_provider(cfg):
     if p_name == "groq": return GroqProvider()
     elif p_name == "gemini": return GeminiProvider()
     else: return LocalProvider()
+
+def deep_merge(base_dict, override_dict):
+    """Recursive merge of dictionaries."""
+    import copy
+    result = copy.deepcopy(base_dict)
+    for k, v in override_dict.items():
+        if k in result and isinstance(result[k], dict) and isinstance(v, dict):
+            result[k] = deep_merge(result[k], v)
+        else:
+            result[k] = v
+    return result
 
 def run_job(url, job_id, config):
     job_dir = Path(config["paths"]["output_dir"]) / job_id
@@ -299,17 +315,43 @@ def main():
 
     print(f"Processing queue: {queue_file}")
     
-    with open(queue_file) as f:
-        urls = [line.strip() for line in f if line.strip() and not line.startswith('#')]
+    with open(queue_file, encoding='utf-8') as f:
+        raw_lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
 
-    if not urls:
+    jobs = []
+    for line in raw_lines:
+        parts = line.split('#', 1)
+        url = parts[0].strip()
+        options = {}
+        if len(parts) > 1:
+            try:
+                options = json.loads(parts[1].strip())
+            except json.JSONDecodeError:
+                print(f"⚠️ Warning: Invalid JSON options for {url}")
+        jobs.append((url, options))
+
+    if not jobs:
         print("Queue is empty. Add URLs to runtime/queue.txt")
         return
 
-    for idx, url in enumerate(urls, 1):
+    for idx, (url, options) in enumerate(jobs, 1):
         job_id = f"job_{idx:03d}"
         print(f"\n--- Processing {job_id} ---")
-        run_job(url, job_id, config)
+        
+        # Merge options into config settings
+        # Map flat options to nested config structure if needed
+        # For v3.1, we assume options follow config structure OR mapped here
+        
+        # Mapping: provider -> settings.moment_selection.provider
+        job_config = deep_merge(config, {})
+        
+        if "provider" in options:
+            if "moment_selection" not in job_config["settings"]:
+                job_config["settings"]["moment_selection"] = {}
+            job_config["settings"]["moment_selection"]["provider"] = options["provider"]
+            print(f"🔧 Override: Provider = {options['provider']}")
+            
+        run_job(url, job_id, job_config)
 
 if __name__ == "__main__":
     main()
