@@ -72,7 +72,7 @@ def run_job(url, job_id, config):
     # --- 1. Downloader ---
     if state["stages"].get("DOWNLOAD", {}).get("status") != "DONE":
         try:
-            info = download_video(url, job_dir, max_retries=config["settings"]["max_retries"])
+            info = download_video(url, job_dir, max_retries=config["settings"]["max_retries"], job_logger=logger)
             state_mgr.update_stage("DOWNLOAD", "DONE", {"title": info.get("title")})
         except Exception as e:
             logger.error(f"Download failed: {e}")

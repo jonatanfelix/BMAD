@@ -1,0 +1,6 @@
+{
+  "language": "id",
+  "word_timestamps": true,
+  "vad_filter": true,
+  "beam_size": 5
+}

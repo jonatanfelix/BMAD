@@ -73,46 +73,64 @@
                         <span>📊 Live Dashboard</span>
                         <span class="badge bg-light text-dark" id="queueCount">Queue: 0</span>
                     </div>
-                    <div class="card-body">
-                        <h6 class="text-info">Processing Queue</h6>
-                        <div class="table-responsive mb-3">
-                            <table class="table table-dark table-striped table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>URL</th>
-                                        <th>Provider</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="queueTable">
-                                    <tr>
-                                        <td colspan="2" class="text-center text-muted">Empty</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                    <h6 class="text-success">Current Activity (Running)</h6>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-dark table-striped table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Job ID</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                    <th>URL</th>
+                                </tr>
+                            </thead>
+                            <tbody id="runningTable">
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted">No active jobs</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
 
-                        <h6 class="text-success">Recent History</h6>
-                        <div class="table-responsive">
-                            <table class="table table-dark table-hover table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>Time</th>
-                                        <th>Status</th>
-                                        <th>URL</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="historyTable">
-                                    <tr>
-                                        <td colspan="3" class="text-center text-muted">No history</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                    <h6 class="text-info">Processing Queue</h6>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-dark table-striped table-sm">
+                            <thead>
+                                <tr>
+                                    <th>URL</th>
+                                    <th>Provider</th>
+                                </tr>
+                            </thead>
+                            <tbody id="queueTable">
+                                <tr>
+                                    <td colspan="2" class="text-center text-muted">Empty</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h6 class="text-success">Recent History</h6>
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Status</th>
+                                    <th>URL</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTable">
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted">No history</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-
             </div>
+
         </div>
+    </div>
     </div>
 
     <!-- Polling Script -->
@@ -124,6 +142,25 @@
 
                 // Update Queue Count
                 document.getElementById('queueCount').textContent = `Queue: ${data.queue_count}`;
+
+                // Update Running Table
+                const runningBody = document.getElementById('runningTable');
+                if (data.running && data.running.length > 0) {
+                    runningBody.innerHTML = data.running.map(item => `
+                        <tr>
+                            <td><small>${item.job_id}</small></td>
+                            <td><span class="badge bg-warning text-dark">RUNNING</span></td>
+                            <td class="text-info text-truncate" style="max-width: 300px;" title="${item.progress || ''}">
+                                <small>${item.progress || 'Processing...'}</small>
+                            </td>
+                            <td class="text-truncate" style="max-width: 200px;">
+                                <small>${item.url}</small>
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    runningBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No active jobs</td></tr>';
+                }
 
                 // Update Queue Table
                 const queueBody = document.getElementById('queueTable');
