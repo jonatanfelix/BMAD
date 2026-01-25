@@ -22,7 +22,10 @@ from modules.subtitle_generator import SubtitleGenerator
 from modules.renderer import render
 from modules.moment_selector import LocalPreFilter
 from modules.llm_provider import GroqProvider, GeminiProvider, LocalProvider
+from modules.moment_selector import LocalPreFilter
+from modules.llm_provider import GroqProvider, GeminiProvider, LocalProvider
 from modules.utils import setup_logger, StateManager
+from modules.queue_manager import QueueManager
 import shutil
 import json
 import os
@@ -313,45 +316,62 @@ def main():
         queue_file.write_text("# Add URLs here, one per line\n") 
         print(f"Created empty queue: {queue_file}")
 
-    print(f"Processing queue: {queue_file}")
-    
-    with open(queue_file, encoding='utf-8') as f:
-        raw_lines = [line.strip() for line in f if line.strip() and not line.startswith('#')]
-
-    jobs = []
-    for line in raw_lines:
-        parts = line.split('#', 1)
-        url = parts[0].strip()
-        options = {}
-        if len(parts) > 1:
-            try:
-                options = json.loads(parts[1].strip())
-            except json.JSONDecodeError:
-                print(f"⚠️ Warning: Invalid JSON options for {url}")
-        jobs.append((url, options))
-
-    if not jobs:
-        print("Queue is empty. Add URLs to runtime/queue.txt")
+def main():
+    try:
+        config = load_config()
+    except Exception as e:
+        print(f"Config Error: {e}")
         return
 
-    for idx, (url, options) in enumerate(jobs, 1):
-        job_id = f"job_{idx:03d}"
-        print(f"\n--- Processing {job_id} ---")
-        
-        # Merge options into config settings
-        # Map flat options to nested config structure if needed
-        # For v3.1, we assume options follow config structure OR mapped here
-        
-        # Mapping: provider -> settings.moment_selection.provider
-        job_config = deep_merge(config, {})
-        
-        if "provider" in options:
-            if "moment_selection" not in job_config["settings"]:
-                job_config["settings"]["moment_selection"] = {}
-            job_config["settings"]["moment_selection"]["provider"] = options["provider"]
-            print(f"🔧 Override: Provider = {options['provider']}")
+    # Initialize QueueManager
+    runtime_dir = Path(config["paths"]["runtime_dir"])
+    manager = QueueManager(runtime_dir)
+    print(f"✅ Queue Manager Initialized. Monitoring: {manager.queue_file}")
+    print("Press Ctrl+C to stop.")
+
+    while True:
+        try:
+            job_data = manager.pop_next_job()
             
-        run_job(url, job_id, job_config)
+            if not job_data:
+                # No jobs, sleep and retry
+                time.sleep(5)
+                continue
+                
+            url, options = job_data
+            
+            # Generate Job ID (Auto-increment based on history or timestamp?)
+            # Simple timestamp-based ID to ensure uniqueness across restarts
+            # OR check existing folders?
+            # Let's use timestamp + short hash or just increment from history line count?
+            # Safer: timestamp
+            job_id = f"job_{int(time.time())}"
+            print(f"\n--- 🚀 Processing {job_id} ---")
+            print(f"URL: {url}")
+            
+            # Merge options into config settings
+            job_config = deep_merge(config, {})
+            
+            if "provider" in options:
+                if "moment_selection" not in job_config["settings"]:
+                    job_config["settings"]["moment_selection"] = {}
+                job_config["settings"]["moment_selection"]["provider"] = options["provider"]
+                print(f"🔧 Override: Provider = {options['provider']}")
+                
+            # Run Job
+            success = run_job(url, job_id, job_config)
+            
+            # Archive
+            status = "COMPLETED" if success else "FAILED"
+            manager.archive_job(url, options, status, job_id)
+            print(f"--- 🏁 Job {status} ---\n")
+            
+        except KeyboardInterrupt:
+            print("\nStopping Worker...")
+            break
+        except Exception as e:
+            print(f"Worker Loop Error: {e}")
+            time.sleep(5)
 
 if __name__ == "__main__":
     main()
