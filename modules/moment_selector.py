@@ -78,39 +78,62 @@ class LocalPreFilter:
             import numpy as np
             
             # Read audio data using ffmpeg to stdout (pcm_s16le)
+            # OPTIMIZED: 8kHz sample rate (was 16kHz) = 50% less data, 2x faster
             cmd = [
                 "ffmpeg", "-i", audio_path, 
-                "-f", "s16le", "-ac", "1", "-ar", "16000", # Downsample for speed
+                "-f", "s16le", "-ac", "1", "-ar", "8000", # 8kHz sufficient for RMS analysis
                 "-vn", "-"
             ]
             
             # Run ffmpeg and pipe output
             process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            raw_audio, _ = process.communicate()
             
-            # Convert to numpy array
-            audio_data = np.frombuffer(raw_audio, dtype=np.int16)
+            # OPTIMIZATION: Stream audio in chunks instead of loading all to RAM
+            # OLD: raw_audio, _ = process.communicate() → loads 115 MB for 1-hour video
+            # NEW: Process chunks as they arrive → peak RAM < 1 MB
             
-            # Samples per segment
-            sample_rate = 16000
+            sample_rate = 8000  # Updated from 16000 to match FFmpeg command
             samples_per_segment = self.segment_length * sample_rate
+            bytes_per_segment = samples_per_segment * 2  # 2 bytes per int16 sample
             
             rms_list = []
+            buffer = b""  # Accumulate partial chunks
             
-            for i in range(0, len(audio_data), samples_per_segment):
-                segment = audio_data[i:i + samples_per_segment]
-                if len(segment) == 0: continue
+            while True:
+                # Read one segment worth of data (30 seconds = 480KB at 8kHz)
+                chunk = process.stdout.read(bytes_per_segment)
+                if not chunk:
+                    break
                 
-                # Calculate RMS
-                # cast to float64 to avoid overflow
-                rms = np.sqrt(np.mean(segment.astype(np.float64)**2))
-                rms_list.append(rms)
+                buffer += chunk
                 
+                # Process complete segments from buffer
+                while len(buffer) >= bytes_per_segment:
+                    segment_bytes = buffer[:bytes_per_segment]
+                    buffer = buffer[bytes_per_segment:]
+                    
+                    # Convert to numpy and calculate RMS
+                    segment = np.frombuffer(segment_bytes, dtype=np.int16)
+                    rms = np.sqrt(np.mean(segment.astype(np.float64)**2))
+                    rms_list.append(rms)
+            
+            # Process remaining buffer (last incomplete segment)
+            if buffer:
+                segment = np.frombuffer(buffer, dtype=np.int16)
+                if len(segment) > 0:
+                    rms = np.sqrt(np.mean(segment.astype(np.float64)**2))
+                    rms_list.append(rms)
+            
+            # Wait for process to finish
+            process.wait()
+            
             # Normalize RMS to 0-1
             max_rms = max(rms_list) if rms_list else 1.0
             if max_rms == 0: max_rms = 1.0
             
             scores = [r / max_rms for r in rms_list]
+            
+            logger.info(f"   ✅ Analyzed {len(scores)} segments (streaming, low RAM)")
             return scores
 
         except Exception as e:
@@ -203,8 +226,10 @@ class LocalPreFilter:
         transcript_words: list of {'word': str, 'start': float, 'end': float}
         """
         logger.info(f"🔍 Pre-filtering: {audio_path}")
+        logger.info(f"   Words to analyze: {len(transcript_words)}")
         
         # 1. Loudness
+        logger.info("   Analyzing audio loudness (8kHz streaming)...")
         loudness_scores = self.analyze_loudness(audio_path)
         if not loudness_scores:
             logger.warning("Loudness analysis returned empty. Using defaults.")
@@ -221,7 +246,9 @@ class LocalPreFilter:
              duration_sec = max(duration_sec, transcript_words[-1]['end'])
 
         # 2. Density
+        logger.info("   Calculating word density per segment...")
         density_stats = self.analyze_density(transcript_words, duration_sec)
+        logger.info(f"   ✅ Density calculated for {len(density_stats)} segments")
         
         # 3. Combine
         all_candidates = self.combine_scores(loudness_scores, density_stats)
@@ -229,6 +256,7 @@ class LocalPreFilter:
         # 4. Fill Preview Text using binary search or simple filter?
         # Optimize: We have sorted words.
         # But for 15 candidates, simple linear search is fine.
+        logger.info(f"   Generating preview text for top {self.max_candidates} candidates...")
         top_candidates = all_candidates[:self.max_candidates]
         
         for cand in top_candidates:
