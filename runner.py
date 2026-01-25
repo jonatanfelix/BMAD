@@ -116,17 +116,21 @@ def run_job(url, job_id, config):
                  if not full_trans.exists():
                      transcript_data = transcribe_audio(full_audio, config["settings"]["whisper_model"], full_trans)
                  else:
+                     logger.info("📄 Loading existing transcript...")
                      transcript_data = json.loads(full_trans.read_text(encoding='utf-8'))
                  
                  # get flat words list
+                 logger.info("📊 Extracting word timestamps...")
                  all_words = []
                  if "segments" in transcript_data:
                      for seg in transcript_data["segments"]:
                           all_words.extend(seg.get("words", []))
+                 logger.info(f"   Found {len(all_words)} words")
                  
                  # C. Local Pre-Filter
                  logger.info("  1️⃣ Running Local Pre-Filter (Loudness + Density)...")
                  prefilter = LocalPreFilter(moment_cfg.get("prefilter", {}))
+                 logger.info("     Analyzing audio patterns (this may take 1-2 min)...")
                  candidates = prefilter.prefilter(full_audio, all_words)
                  logger.info(f"     Generated {len(candidates)} candidates.")
                  
