@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMAD v3.1 - Job Submission</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: #e0e0e0;
+        }
+
+        .card {
+            background-color: #2d2d2d;
+            border-color: #404040;
+        }
+
+        .form-control,
+        .form-select {
+            background-color: #333;
+            color: #fff;
+            border-color: #555;
+        }
+
+        .form-control:focus {
+            background-color: #404040;
+            color: #fff;
+        }
+
+        .btn-primary {
+            background-color: #0d6efd;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card shadow">
+                    <div class="card-header bg-dark text-white">
+                        <h4>🚀 BMAD Job Submission</h4>
+                    </div>
+                    <div class="card-body">
+                        <form id="jobForm" action="/submit" method="POST">
+                            <div class="mb-3">
+                                <label for="url" class="form-label">Video URL</label>
+                                <input type="text" class="form-control" id="url" name="url"
+                                    placeholder="https://youtube.com/..." required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="provider" class="form-label">LLM Provider</label>
+                                <select class="form-select" id="provider" name="provider">
+                                    <option value="groq" selected>Groq (Llama 3.3)</option>
+                                    <option value="gemini">Gemini (Flash 2.0)</option>
+                                    <option value="local">Local (Rule-based)</option>
+                                </select>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100">Submit Job</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="mt-4" id="statusMessage"></div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>
