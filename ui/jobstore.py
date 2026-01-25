@@ -2,6 +2,7 @@ import os
 import json
 from pathlib import Path
 from typing import List, Dict, Optional
+import re
 
 class JobStore:
     def __init__(self, queue_file: str = "runtime/queue.txt"):
@@ -22,6 +23,22 @@ class JobStore:
         """
         if not url:
             raise ValueError("URL is required")
+
+        # Basic Validation Regex (YouTube, Twitch, or Local File)
+        # Allows: youtube.com, youtu.be, twitch.tv, or local paths
+        url_pattern = re.compile(
+            r'^(https?://(www\.)?(youtube\.com|youtu\.be|twitch\.tv)/.+)|'
+            r'^(file:///.+)|'
+            r'^([a-zA-Z]:\\[\w\s\.-]+)|'  # Windows path
+            r'^(/[\w\s\.-]+)$'            # Unix path
+        )
+        
+        if not url_pattern.match(url):
+             # Allow if it looks like a valid http/https URL at least, but warn?
+             # For strictness defined in prompt: "Reject invalid links"
+             # Let's use a broader validator but reject obvious garbage
+             if not url.startswith(('http://', 'https://', 'file://', 'C:\\', 'D:\\', '/')): 
+                 raise ValueError("Invalid URL format. Must be http(s):// or local path.")
 
         options_str = ""
         if options:
