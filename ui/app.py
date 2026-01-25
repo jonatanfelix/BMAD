@@ -14,6 +14,7 @@ app = Flask(__name__)
 # Configuration
 CONFIG_PATH = root_dir / "config" / "app_config.yaml"
 QUEUE_FILE = root_dir / "runtime" / "queue.txt"
+HISTORY_FILE = root_dir / "runtime" / "history.txt"
 
 def load_config():
     if not CONFIG_PATH.exists():
@@ -66,6 +67,41 @@ def submit_job():
             <p class="mb-0"><a href="/" class="alert-link">Try again</a></p>
         </div>
         """, 500
+
+@app.route('/api/status')
+def get_status():
+    """Return queue and history status."""
+    import json
+    
+    # 1. Parse Queue
+    queue = []
+    if QUEUE_FILE.exists():
+        lines = QUEUE_FILE.read_text(encoding='utf-8').splitlines()
+        for line in lines:
+            line = line.strip()
+            if line and not line.startswith('#'):
+                parts = line.split('#', 1)
+                queue.append({
+                    "url": parts[0].strip(),
+                    "options": json.loads(parts[1].strip()) if len(parts) > 1 else {}
+                })
+                
+    # 2. Parse History (Last 10)
+    history = []
+    if HISTORY_FILE.exists():
+        lines = HISTORY_FILE.read_text(encoding='utf-8').splitlines()
+        for line in lines:
+            if line.strip() and not line.startswith('#'):
+                try:
+                    history.append(json.loads(line))
+                except: pass
+        history = history[-10:][::-1] # Last 10, reversed
+        
+    return jsonify({
+        "queue_count": len(queue),
+        "queue": queue,
+        "history": history
+    })
 
 if __name__ == '__main__':
     config = load_config()

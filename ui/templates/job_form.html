@@ -66,9 +66,106 @@
                 </div>
 
                 <div class="mt-4" id="statusMessage"></div>
+
+                <!-- Dashboard Section -->
+                <div class="card mt-4 shadow">
+                    <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                        <span>📊 Live Dashboard</span>
+                        <span class="badge bg-light text-dark" id="queueCount">Queue: 0</span>
+                    </div>
+                    <div class="card-body">
+                        <h6 class="text-info">Processing Queue</h6>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-dark table-striped table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>URL</th>
+                                        <th>Provider</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="queueTable">
+                                    <tr>
+                                        <td colspan="2" class="text-center text-muted">Empty</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h6 class="text-success">Recent History</h6>
+                        <div class="table-responsive">
+                            <table class="table table-dark table-hover table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Status</th>
+                                        <th>URL</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="historyTable">
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted">No history</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
     </div>
+
+    <!-- Polling Script -->
+    <script>
+        async function updateDashboard() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+
+                // Update Queue Count
+                document.getElementById('queueCount').textContent = `Queue: ${data.queue_count}`;
+
+                // Update Queue Table
+                const queueBody = document.getElementById('queueTable');
+                if (data.queue.length === 0) {
+                    queueBody.innerHTML = '<tr><td colspan="2" class="text-center text-muted">Empty</td></tr>';
+                } else {
+                    queueBody.innerHTML = data.queue.map(item => `
+                        <tr>
+                            <td class="text-truncate" style="max-width: 300px;">${item.url}</td>
+                            <td>${item.options.provider || 'default'}</td>
+                        </tr>
+                    `).join('');
+                }
+
+                // Update History Table
+                const historyBody = document.getElementById('historyTable');
+                if (data.history.length === 0) {
+                    historyBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No history</td></tr>';
+                } else {
+                    historyBody.innerHTML = data.history.map(item => `
+                        <tr>
+                            <td style="font-size: 0.85em;">${item.timestamp.split(' ')[1]}</td>
+                            <td>
+                                <span class="badge ${item.status === 'COMPLETED' ? 'bg-success' : 'bg-danger'}">
+                                    ${item.status}
+                                </span>
+                            </td>
+                            <td class="text-truncate" style="max-width: 250px;">
+                                <a href="${item.url}" target="_blank" class="text-light text-decoration-none">${item.url}</a>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error("Dashboard poll failed", err);
+            }
+        }
+
+        // Poll every 3 seconds
+        setInterval(updateDashboard, 3000);
+        updateDashboard(); // Initial call
+    </script>
 </body>
 
 </html>
