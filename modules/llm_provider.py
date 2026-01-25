@@ -164,18 +164,38 @@ Sort by score descending.
 
             ranked = json.loads(json_match.group())
 
-            # Ensure all candidates included
-            ranked_ids = {r['id'] for r in ranked}
-            for candidate in candidates:
-                if candidate['id'] not in ranked_ids:
-                    ranked.append({
-                        'id': candidate['id'],
-                        'score': 50,
-                        'reason': 'Auto-scored'
+            # Create map of ID to full candidate data
+            id_map = {c['id']: c for c in candidates}
+            
+            # Merge ranked results with original data
+            final_results = []
+            seen_ids = set()
+            
+            for item in ranked:
+                cand_id = item.get('id')
+                if cand_id in id_map:
+                    # Start with original data copy
+                    full_item = id_map[cand_id].copy()
+                    # Update with ranking info
+                    full_item.update({
+                        'score': item.get('score', 0),
+                        'reason': item.get('reason', 'No reason provided')
                     })
+                    final_results.append(full_item)
+                    seen_ids.add(cand_id)
+            
+            # Add missing candidates (auto-score 50)
+            for cand_id, cand_data in id_map.items():
+                if cand_id not in seen_ids:
+                    full_item = cand_data.copy()
+                    full_item.update({
+                        'score': 50,
+                        'reason': 'Auto-scored (Missing from LLM response)'
+                    })
+                    final_results.append(full_item)
 
-            ranked.sort(key=lambda x: x['score'], reverse=True)
-            return ranked[:len(candidates)]
+            final_results.sort(key=lambda x: x['score'], reverse=True)
+            return final_results[:len(candidates)]
 
         except Exception as e:
             logger.error(f"Failed to parse Groq response: {str(e)}")
