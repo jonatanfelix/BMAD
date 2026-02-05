@@ -10,14 +10,18 @@ echo ===================================================
 echo.
 
 echo [0/4] Setting Working Directory...
-cd /d "%~dp0.."
+cd /d "%~dp0"
 echo CWD: %CD%
 
 :: Detect Virtual Environment
 set PYTHON_EXEC=python
-if exist ".venv\Scripts\python.exe" (
+set BMAD_DIR=%~dp0
+if exist "%BMAD_DIR%venv\Scripts\python.exe" (
+    echo [INFO] Using Virtual Environment (venv)
+    set PYTHON_EXEC=%BMAD_DIR%venv\Scripts\python.exe
+) else if exist "%BMAD_DIR%.venv\Scripts\python.exe" (
     echo [INFO] Using Virtual Environment (.venv)
-    set PYTHON_EXEC=.venv\Scripts\python.exe
+    set PYTHON_EXEC=%BMAD_DIR%.venv\Scripts\python.exe
 ) else (
     echo [WARNING] Using System Python (Ensure dependencies are installed)
 )
@@ -29,19 +33,19 @@ timeout /t 2 /nobreak >nul
 
 echo.
 echo [2/5] Starting BMAD Web Server (Backend)...
-start "BMAD Backend" cmd /k "chcp 65001 >nul && cd BMAD && %PYTHON_EXEC% -m ui.app"
+start "BMAD Backend" cmd /k "chcp 65001 >nul && cd /d "%BMAD_DIR%ui" && "%PYTHON_EXEC%" app.py"
 
 echo.
 echo [3/5] Starting BMAD Worker (Queue Processor)...
-start "BMAD Worker" cmd /k "chcp 65001 >nul && %PYTHON_EXEC% BMAD/runner.py"
+start "BMAD Worker" cmd /k "chcp 65001 >nul && cd /d "%BMAD_DIR%" && "%PYTHON_EXEC%" runner.py"
 
 echo.
 echo [4/5] Starting BMAD Telegram Bot...
-start "BMAD Telegram" cmd /k "chcp 65001 >nul && %PYTHON_EXEC% BMAD/modules/telegram_service.py"
+start "BMAD Telegram" cmd /k "chcp 65001 >nul && cd /d "%BMAD_DIR%" && "%PYTHON_EXEC%" modules\telegram_service.py"
 
 echo.
 echo [5/5] Starting BMAD React Frontend...
-start "BMAD Frontend" cmd /k "cd BMAD/ui/frontend && npm run dev"
+start "BMAD Frontend" cmd /k "cd /d "%BMAD_DIR%ui\frontend" && npm run dev"
 
 echo.
 echo ====================================
