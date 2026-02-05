@@ -1,0 +1,107 @@
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+ENV/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ML/AI Models & Data
+*.pth
+*.pt
+*.onnx
+*.h5
+*.pb
+models/
+checkpoints/
+*.safetensors
+
+# Media Files (outputs)
+outputs/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.mp3
+*.wav
+*.flac
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.webp
+
+# Logs
+*.log
+runtime/logs/
+logs/
+
+# Temporary Files
+tmp/
+temp/
+*.tmp
+*.cache
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Node (for frontend)
+node_modules/
+package-lock.json
+yarn.lock
+.npm
+.yarn
+
+# Build artifacts
+*.pyc
+*.pyo
+*.class
