@@ -1,37 +1,58 @@
 @echo off
 title BMAD Launcher
 color 0b
+chcp 65001 >nul
 
 echo.
 echo ===================================================
 echo      BMAD v3.1.0 - AUDIO & VIDEO GENERATOR
 echo ===================================================
 echo.
+
+echo [0/4] Setting Working Directory...
+cd /d "%~dp0.."
+echo CWD: %CD%
+
+:: Detect Virtual Environment
+set PYTHON_EXEC=python
+if exist ".venv\Scripts\python.exe" (
+    echo [INFO] Using Virtual Environment (.venv)
+    set PYTHON_EXEC=.venv\Scripts\python.exe
+) else (
+    echo [WARNING] Using System Python (Ensure dependencies are installed)
+)
+
 echo [1/4] Stopping existing processes...
 echo       (Closing all python.exe to clear Port 5000)
 taskkill /F /IM python.exe /T 2>nul
 timeout /t 2 /nobreak >nul
 
 echo.
-echo [2/4] Starting BMAD Web Server...
-start "BMAD Web Server" cmd /k "python ui/app.py"
+echo [2/5] Starting BMAD Web Server (Backend)...
+start "BMAD Backend" cmd /k "chcp 65001 >nul && cd BMAD && %PYTHON_EXEC% -m ui.app"
 
 echo.
-echo [3/4] Starting BMAD Worker...
-start "BMAD Worker" cmd /k "python runner.py"
+echo [3/5] Starting BMAD Worker (Queue Processor)...
+start "BMAD Worker" cmd /k "chcp 65001 >nul && %PYTHON_EXEC% BMAD/runner.py"
 
 echo.
-echo [4/4] Opening Dashboard...
-timeout /t 3 /nobreak >nul
-start http://localhost:5000
+echo [4/5] Starting BMAD Telegram Bot...
+start "BMAD Telegram" cmd /k "chcp 65001 >nul && %PYTHON_EXEC% BMAD/modules/telegram_service.py"
 
 echo.
-echo ===================================================
-echo      BMAD IS RUNNING!
-echo ===================================================
-echo      - Web Server Window: DO NOT CLOSE
-echo      - Worker Window: DO NOT CLOSE
+echo [5/5] Starting BMAD React Frontend...
+start "BMAD Frontend" cmd /k "cd BMAD/ui/frontend && npm run dev"
+
 echo.
-echo      To STOP: Run this script again or close windows.
+echo ====================================
+echo    System Restarted!
+echo    - Window 1: Flask Backend (5000)
+echo    - Window 2: Queue Worker
+echo    - Window 3: Telegram Bot
+echo    - Window 4: React Frontend (5173)
+echo ====================================
 echo.
+echo Opening Dashboard...
+timeout /t 5 /nobreak >nul
+start http://localhost:5173
 pause
