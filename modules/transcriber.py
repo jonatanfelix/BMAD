@@ -175,11 +175,11 @@ def transcribe_audio(audio_path, model_size="small", output_json=None, logger=No
     return safe_transcript
 
 
-def transcribe_chunked(audio_path: Path, output_json: Path, chunk_duration: int = 120):
+def transcribe_chunked(audio_path: Path, output_json: Path, chunk_duration: int = 90):
     """
     Transcribe long audio in chunks to avoid GPU crash.
-    chunk_duration: seconds per chunk (default 120s = 2 mins for stability)
-    Reduced from 300s after testing showed crashes on 2nd chunk.
+    chunk_duration: seconds per chunk (default 90s = 1.5 mins for stability)
+    Reduced from 120s after testing showed crashes on 8th chunk (memory accumulation).
     """
     import subprocess
     import tempfile
@@ -246,10 +246,10 @@ def transcribe_chunked(audio_path: Path, output_json: Path, chunk_duration: int 
             chunk_result = transcribe_audio(chunk_file, output_json=chunk_json)
             
             # CRITICAL: Add delay between chunks to prevent GPU memory crash
-            # Research shows 0xC0000005/3221226505 happens on 2nd+ chunk without cooldown
-            # Increased from 2s to 5s after crash on 2nd chunk at 300s duration
+            # Research shows memory accumulation causes crash after 7-8 chunks
+            # Increased from 5s to 10s after crash on 8th chunk at 120s duration
             import time
-            time.sleep(5)
+            time.sleep(10)
             
             # Force aggressive GPU cleanup between chunks
             try:
