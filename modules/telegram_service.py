@@ -139,6 +139,122 @@ def main():
                     new_text = f"{call.message.caption}\n\n"
                     if action == 'approve':
                         new_text += "✅ APPROVED"
+                        
+                        # ======== YOUTUBE UPLOAD INTEGRATION ========
+                        # Trigger YouTube upload when user approves
+                        try:
+                            # Import here to avoid circular dependencies
+                            from modules.youtube_uploader import YouTubeUploader
+                            from modules.seo_generator import SEOGenerator
+                            from modules.llm_provider import GroqProvider
+                            
+                            # Find video file
+                            output_video = job_dir / f"output_vertical_{clip_idx}.mp4"
+                            transcript_file = job_dir / f"transcript_{clip_idx}.json"
+                            
+                            if not output_video.exists():
+                                logger.error(f"Video file not found: {output_video}")
+                                bot.send_message(
+                                    call.message.chat.id,
+                                    f"❌ **Upload Error**\n\nVideo file tidak ditemukan: `output_vertical_{clip_idx}.mp4`"
+                                )
+                            else:
+                                # Get active YouTube profile
+                                active_profile = config.get("youtube", {}).get("active_profile", "default")
+                                
+                                # Initialize uploader
+                                uploader = YouTubeUploader(config, profile=active_profile)
+                                
+                                # Check authentication
+                                if not uploader.is_authenticated():
+                                    logger.warning(f"YouTube not authenticated for profile '{active_profile}'")
+                                    bot.send_message(
+                                        call.message.chat.id,
+                                        f"❌ **YouTube Not Authenticated**\n\n"
+                                        f"Profile: `{active_profile}`\n"
+                                        f"Run: `python authenticate_youtube.py`"
+                                    )
+                                else:
+                                    # Send "uploading" message
+                                    upload_msg = bot.send_message(
+                                        call.message.chat.id,
+                                        "⏳ **Uploading to YouTube...**\n\nPlease wait..."
+                                    )
+                                    
+                                    # Load transcript for SEO
+                                    transcript_text = ""
+                                    if transcript_file.exists():
+                                        try:
+                                            with open(transcript_file, 'r', encoding='utf-8') as f:
+                                                data = json.load(f)
+                                                segments = data.get('segments', [])
+                                                transcript_text = ' '.join([s.get('text', '') for s in segments])
+                                        except Exception as e:
+                                            logger.warning(f"Failed to load transcript: {e}")
+                                    
+                                    # Generate SEO metadata
+                                    try:
+                                        provider = GroqProvider()
+                                        seo_gen = SEOGenerator(provider)
+                                        metadata = seo_gen.generate(transcript_text, context="viral clip")
+                                        
+                                        title = metadata.get('title', f'Viral Clip {clip_idx} #shorts')
+                                        description = metadata.get('description', 'Viral moment!')
+                                        tags = metadata.get('tags', [])
+                                    except Exception as e:
+                                        logger.warning(f"SEO generation failed: {e}. Using defaults.")
+                                        title = f"Viral Clip {clip_idx} #shorts"
+                                        description = "Viral moment from podcast!"
+                                        tags = ["shorts", "viral"]
+                                    
+                                    # Upload to YouTube
+                                    privacy_status = config.get("youtube", {}).get("privacy_status", "public")
+                                    
+                                    result = uploader.upload_video(
+                                        video_path=str(output_video),
+                                        title=title,
+                                        description=description,
+                                        tags=tags,
+                                        privacy_status=privacy_status
+                                    )
+                                    
+                                    # Delete "uploading" message
+                                    try:
+                                        bot.delete_message(call.message.chat.id, upload_msg.message_id)
+                                    except:
+                                        pass
+                                    
+                                    # Send result
+                                    if result.get('success'):
+                                        video_url = result.get('url', '')
+                                        video_id = result.get('video_id', '')
+                                        
+                                        bot.send_message(
+                                            call.message.chat.id,
+                                            f"✅ **Upload Success!**\n\n"
+                                            f"📹 **Title:** {title}\n"
+                                            f"🔗 **URL:** {video_url}\n"
+                                            f"🆔 **Video ID:** `{video_id}`\n"
+                                            f"🔒 **Privacy:** {privacy_status}"
+                                        )
+                                        
+                                        logger.info(f"✅ YouTube Upload Success: {video_url}")
+                                    else:
+                                        error_msg = result.get('error', 'Unknown error')
+                                        bot.send_message(
+                                            call.message.chat.id,
+                                            f"❌ **Upload Failed**\n\n{error_msg}"
+                                        )
+                                        logger.error(f"❌ YouTube Upload Failed: {error_msg}")
+                        
+                        except Exception as e:
+                            logger.error(f"YouTube upload error: {e}", exc_info=True)
+                            bot.send_message(
+                                call.message.chat.id,
+                                f"❌ **Upload Error**\n\n```\n{str(e)}\n```"
+                            )
+                        # ============================================
+                        
                     else:
                         new_text += "❌ REJECTED"
                         
