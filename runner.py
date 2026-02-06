@@ -309,7 +309,7 @@ def resume_job_upload(job_id, config):
         return False, str(e)
 
 
-def run_job(url, job_id, config, status_callback=None, log_callback=None, log_file_override=None):
+def run_job(url, job_id, config, status_callback=None, log_callback=None, log_file_override=None, niche="auto"):
     """
     Execute complete video processing pipeline with production-grade error handling.
     """
@@ -403,252 +403,315 @@ def run_job(url, job_id, config, status_callback=None, log_callback=None, log_fi
                      check_cancel(job_dir)
                      extract_audio(video_path, full_audio)
                  
-                 # B. Transcribe (Full) - Ensure we get words
-                 full_trans = job_dir / "transcript_full.json"
-                 transcript_data = {}
-                 if not full_trans.exists():
-                     check_cancel(job_dir)
-                     # === SUBPROCESS ISOLATION (Windows Fix) ===
-                     # We use subprocess to isolate the faster-whisper 0xC0000409 crash on exit.
-                     # Even if it crashes at the end, as long as the JSON is written, we are good.
-                     import sys
-                     import subprocess
+                 # === CHECK SMART MODE ===
+                 smart_config = config.get("settings", {}).get("smart_mode", {})
+                 use_smart_mode = smart_config.get("enabled", False)
+                 default_mode = smart_config.get("default_mode", "legacy")
+                 
+                 if use_smart_mode and default_mode == "smart":
+                     logger.info("=" * 80)
+                     logger.info("🚀 SMART MODE ENABLED - Using 6-Stage Pipeline")
+                     logger.info("=" * 80)
                      
-                     logger.info(f"🎙️ Starting transcription (subprocess isolation)...")
-                     
-                     # Fix Bug #99: Granular Progress Updates
-                     state_mgr.update_stage("MOMENT_SELECTION", "RUNNING", {"step": "Transcribing Audio"})
-                     
-                     transcriber_script = Path(__file__).parent / "modules" / "transcriber.py"
-
-                     cmd = [
-                         sys.executable, 
-                         str(transcriber_script),
-                         str(full_audio),
-                         "--model", config["settings"]["whisper_model"],
-                         "--output", str(full_trans)
-                     ]
-                     
-                     # Check cancel before subprocess
-                     check_cancel(job_dir)
-                     
-                     # Run with check=False so we can handle exit codes manually
-                     # On Windows, faster-whisper often exits with 0xC0000409 even on success
-                     # CRITICAL: Force UTF-8 to prevent 'charmap' error on emojis
-                     # Fix Bug #64: Undefined env variable
-                     env = os.environ.copy()
-                     env["PYTHONIOENCODING"] = "utf-8"
-                     env["PYTHONUTF8"] = "1"
-
-                     # === STAGE 2: TRANSCRIBE ===
-                     # This block is for the full transcript, not individual clips.
-                     # The original code had a single subprocess call.
-                     # The new code introduces a YouTube transcript check first.
-
-                     # Check YT
-                     yt_found = False
                      try:
-                          from modules.youtube_transcript import get_youtube_transcript, extract_video_id
-                          vid = extract_video_id(url)
-                          if vid:
-                              td = get_youtube_transcript(vid)
-                              if td:
-                                  full_trans.write_text(json.dumps(td), encoding='utf-8')
-                                  logger.info("⏭️ Used YouTube Transcript for full video.")
-                                  yt_found = True
-                                  # state_mgr.update_stage("TRANSCRIBE", "DONE") # This is for the main TRANSCRIBE stage, not MOMENT_SELECTION
-                     except Exception as e:
-                          logger.warning(f"YT Transcript check failed for full video: {e}")
-                     
-                     # Default result (Success if skipped)
-                     result = ProcessResult(0, "Skipped", "")
-
-                     if not yt_found:
-                         logger.info("🎙️ Running Local Whisper (Chunked Mode) for full video...")
-                         source_python = sys.executable
-                         # Assuming BMAD_DIR is defined somewhere or can be derived.
-                         # For now, let's assume the script is run from the project root or transcriber.py is in modules.
-                         # The original code used `Path(__file__).parent / "modules" / "transcriber.py"` for the script path.
-                         # Let's stick to that.
+                         from modules.smart_pipeline import SmartPipeline
                          
+                         # Progress callback
+                         def smart_progress(stage, total_stages, message):
+                             logger.info(f"[Stage {stage}/{total_stages}] {message}")
+                             if status_callback:
+                                 progress = 45 + (stage / total_stages) * 40  # 45-85%
+                                 status_callback(message, int(progress))
+                         
+                         # Run smart pipeline
+                         pipeline = SmartPipeline(config, full_audio, niche=niche, job_id=job_id)
+                         result = pipeline.run(progress_callback=smart_progress)
+                         
+                         if result['success']:
+                             logger.info(f"✅ Smart pipeline complete in {result['stats']['total_time']/60:.1f} min")
+                             
+                             # Convert smart pipeline clips to standard format
+                             ranked_moments = []
+                             for idx, clip in enumerate(result['clips'][:5]):  # Top 5
+                                 ranked_moments.append({
+                                     'start': clip.get('start', 0),
+                                     'end': clip.get('end', 0),
+                                     'score': clip.get('metrics', {}).get('combined_score', 0.5) * 100,
+                                     'reason': f"Smart Pipeline - Score: {clip.get('metrics', {}).get('combined_score', 0.5):.2f}",
+                                     'transcript': clip.get('transcript', ''),
+                                     'clip_id': idx + 1
+                                 })
+                             
+                             method_used = "smart_pipeline_v1"
+                             
+                             # Skip full transcription below - already done in smart pipeline
+                             transcript_data = {"segments": [], "skip_transcription": True}
+                             
+                         else:
+                             logger.warning("Smart pipeline failed, falling back to legacy mode")
+                             use_smart_mode = False  # Trigger fallback
+                             
+                     except Exception as e:
+                         logger.error(f"Smart pipeline error: {e}", exc_info=True)
+                         logger.warning("Falling back to legacy transcription mode")
+                         use_smart_mode = False
+                 
+                 # === LEGACY MODE (if smart disabled or failed) ===
+                 if not use_smart_mode or default_mode == "legacy":
+                     logger.info("📝 LEGACY MODE - Full Transcription")
+                     
+                     # B. Transcribe (Full) - Ensure we get words
+                     full_trans = job_dir / "transcript_full.json"
+                     transcript_data = {}
+                     if not full_trans.exists():
+                         check_cancel(job_dir)
+                         # === SUBPROCESS ISOLATION (Windows Fix) ===
+                         # We use subprocess to isolate the faster-whisper 0xC0000409 crash on exit.
+                         # Even if it crashes at the end, as long as the JSON is written, we are good.
+                         import sys
+                         import subprocess
+                         
+                         logger.info(f"🎙️ Starting transcription (subprocess isolation)...")
+                         
+                         # Fix Bug #99: Granular Progress Updates
+                         state_mgr.update_stage("MOMENT_SELECTION", "RUNNING", {"step": "Transcribing Audio"})
+                         
+                         transcriber_script = Path(__file__).parent / "modules" / "transcriber.py"
+
                          cmd = [
-                             source_python, 
+                             sys.executable, 
                              str(transcriber_script),
                              str(full_audio),
                              "--model", config["settings"]["whisper_model"],
-                             "--output", str(full_trans),
-                             "--chunked" # Added --chunked for robustness
+                             "--output", str(full_trans)
                          ]
                          
                          # Check cancel before subprocess
                          check_cancel(job_dir)
-
-                         process = subprocess.Popen(
-                             cmd,
-                             stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, # Merge for simple reading
-                             text=True,
-                             encoding='utf-8', 
-                             errors='replace',
-                             env=env, # Pass the environment variables
-                             creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
-                         )
                          
-                         # Store PID for cancellation kill
-                         # This part needs to be adapted for the current context (job_dir, not BMAD_DIR)
-                         job_pids = job_dir / "pids.json"
-                         current_pids = []
-                         if job_pids.exists(): current_pids = json.loads(job_pids.read_text())
-                         current_pids.append(process.pid)
-                         job_pids.write_text(json.dumps(current_pids))
+                         # Run with check=False so we can handle exit codes manually
+                         # On Windows, faster-whisper often exits with 0xC0000409 even on success
+                         # CRITICAL: Force UTF-8 to prevent 'charmap' error on emojis
+                         # Fix Bug #64: Undefined env variable
+                         env = os.environ.copy()
+                         env["PYTHONIOENCODING"] = "utf-8"
+                         env["PYTHONUTF8"] = "1"
 
-                         while process.poll() is None:
+                         # === STAGE 2: TRANSCRIBE ===
+                         # This block is for the full transcript, not individual clips.
+                         # The original code had a single subprocess call.
+                         # The new code introduces a YouTube transcript check first.
+
+                         # Check YT
+                         yt_found = False
+                         try:
+                              from modules.youtube_transcript import get_youtube_transcript, extract_video_id
+                              vid = extract_video_id(url)
+                              if vid:
+                                  td = get_youtube_transcript(vid)
+                                  if td:
+                                      full_trans.write_text(json.dumps(td), encoding='utf-8')
+                                      logger.info("⏭️ Used YouTube Transcript for full video.")
+                                      yt_found = True
+                                      # state_mgr.update_stage("TRANSCRIBE", "DONE") # This is for the main TRANSCRIBE stage, not MOMENT_SELECTION
+                         except Exception as e:
+                              logger.warning(f"YT Transcript check failed for full video: {e}")
+                         
+                         # Default result (Success if skipped)
+                         result = ProcessResult(0, "Skipped", "")
+
+                         if not yt_found:
+                             logger.info("🎙️ Running Local Whisper (Chunked Mode) for full video...")
+                             source_python = sys.executable
+                             # Assuming BMAD_DIR is defined somewhere or can be derived.
+                             # For now, let's assume the script is run from the project root or transcriber.py is in modules.
+                             # The original code used `Path(__file__).parent / "modules" / "transcriber.py"` for the script path.
+                             # Let's stick to that.
+                             
+                             cmd = [
+                                 source_python, 
+                                 str(transcriber_script),
+                                 str(full_audio),
+                                 "--model", config["settings"]["whisper_model"],
+                                 "--output", str(full_trans),
+                                 "--chunked" # Added --chunked for robustness
+                             ]
+                             
+                             # Check cancel before subprocess
                              check_cancel(job_dir)
-                             time.sleep(0.5)
-                         
-                         stdout_txt, stderr_txt = process.communicate()
-                         result = ProcessResult(process.returncode, stdout_txt, stderr_txt)
-                     
-                     if result.returncode != 0:
-                         # Check if file exists anyway (Crash on Exit scenario)
-                         if full_trans.exists() and full_trans.stat().st_size > 100:
-                             logger.warning(f"⚠️ Transcriber process crashed (Code {result.returncode}) but output file exists. Treating as SUCCESS.")
-                         else:
-                             logger.error(f"❌ Transcription failed (Code {result.returncode}):\nSTDOUT: {result.stdout}\nSTDERR: {result.stderr}")
-                             raise Exception(f"Transcription failed with code {result.returncode}")
-                     else:
-                         logger.info("✅ Transcription subprocess completed successfully")
 
-                     # Reload from file
-                     if full_trans.exists():
-                         transcript_data = json.loads(full_trans.read_text(encoding='utf-8'))
+                             process = subprocess.Popen(
+                                 cmd,
+                                 stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, # Merge for simple reading
+                                 text=True,
+                                 encoding='utf-8', 
+                                 errors='replace',
+                                 env=env, # Pass the environment variables
+                                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
+                             )
+                             
+                             # Store PID for cancellation kill
+                             # This part needs to be adapted for the current context (job_dir, not BMAD_DIR)
+                             job_pids = job_dir / "pids.json"
+                             current_pids = []
+                             if job_pids.exists(): current_pids = json.loads(job_pids.read_text())
+                             current_pids.append(process.pid)
+                             job_pids.write_text(json.dumps(current_pids))
+
+                             while process.poll() is None:
+                                 check_cancel(job_dir)
+                                 time.sleep(0.5)
+                             
+                             stdout_txt, stderr_txt = process.communicate()
+                             result = ProcessResult(process.returncode, stdout_txt, stderr_txt)
+                         
+                         if result.returncode != 0:
+                             # Check if file exists anyway (Crash on Exit scenario)
+                             if full_trans.exists() and full_trans.stat().st_size > 100:
+                                 logger.warning(f"⚠️ Transcriber process crashed (Code {result.returncode}) but output file exists. Treating as SUCCESS.")
+                             else:
+                                 logger.error(f"❌ Transcription failed (Code {result.returncode}):\nSTDOUT: {result.stdout}\nSTDERR: {result.stderr}")
+                                 raise Exception(f"Transcription failed with code {result.returncode}")
+                         else:
+                             logger.info("✅ Transcription subprocess completed successfully")
+
+                         # Reload from file
+                         if full_trans.exists():
+                             transcript_data = json.loads(full_trans.read_text(encoding='utf-8'))
+                         else:
+                             raise Exception("Transcription failed: Output JSON not found")
                      else:
-                         raise Exception("Transcription failed: Output JSON not found")
-                 else:
-                     logger.info("📄 Loading existing transcript...")
-                     transcript_data = json.loads(full_trans.read_text(encoding='utf-8'))
+                         logger.info("📄 Loading existing transcript...")
+                         transcript_data = json.loads(full_trans.read_text(encoding='utf-8'))
                  
                  check_cancel(job_dir)
 
-                 # get flat words list
-                 # get flat words list
-                 logger.info("📊 Extracting word timestamps...")
-                 all_words = []
-                 if "segments" in transcript_data:
-                     for seg in transcript_data["segments"]:
-                          all_words.extend(seg.get("words", []))
-                 logger.info(f"   Found {len(all_words)} words")
-                 
-                 # C. Local Pre-Filter
-                 logger.info("  1️⃣ Running Local Pre-Filter (Loudness + Density)...")
-                 state_mgr.update_stage("MOMENT_SELECTION", "RUNNING", {"step": "Analyzing Audio Features"})
-                 
-                 prefilter = LocalPreFilter(moment_cfg.get("prefilter", {}))
-                 logger.info("     Analyzing audio patterns (this may take 1-2 min)...")
-                 candidates = prefilter.prefilter(full_audio, all_words)
-                 logger.info(f"     Generated {len(candidates)} candidates.")
+                 # Skip moment selection if smart mode already handled it
+                 if transcript_data.get("skip_transcription", False):
+                     logger.info("⏭️ Skipping legacy moment selection (Smart pipeline completed)")
+                     # ranked_moments already set by smart pipeline above
+                 else:
+                     # get flat words list
+                     # get flat words list
+                     logger.info("📊 Extracting word timestamps...")
+                     all_words = []
+                     if "segments" in transcript_data:
+                         for seg in transcript_data["segments"]:
+                              all_words.extend(seg.get("words", []))
+                     logger.info(f"   Found {len(all_words)} words")
+                     
+                     # C. Local Pre-Filter
+                     logger.info("  1️⃣ Running Local Pre-Filter (Loudness + Density)...")
+                     state_mgr.update_stage("MOMENT_SELECTION", "RUNNING", {"step": "Analyzing Audio Features"})
+                     
+                     prefilter = LocalPreFilter(moment_cfg.get("prefilter", {}))
+                     logger.info("     Analyzing audio patterns (this may take 1-2 min)...")
+                     candidates = prefilter.prefilter(full_audio, all_words)
+                     logger.info(f"     Generated {len(candidates)} candidates.")
                  
                  # D. AI Ranking (Provider Factory) or Semantic Analysis
-                 logger.info("  2️⃣ Running AI Analzyer...")
-                 state_mgr.update_stage("MOMENT_SELECTION", "RUNNING", {"step": "AI Content Ranking"})
-                 check_cancel(job_dir)
-
-                 try:
-                     print(f"DEBUG: Calling get_provider with settings keys: {list(config.get('settings', {}).keys())}", flush=True)
-                     # provider = get_provider(config["settings"])
-                     # Manually instantiate for now if get_provider is flaky, but get_provider should be fixed.
-                     # Using Config to decide provider
-                     provider_name = config.get("settings", {}).get("moment_selection", {}).get("provider", "local")
-                     if provider_name == "groq": provider = GroqProvider()
-                     elif provider_name == "gemini": provider = GeminiProvider()
-                     else: provider = LocalProvider()
-                     
-                     logger.info(f"     Using Provider: {provider.__class__.__name__}")
-                     
-                     # Check Mode
-                     mode = config.get("settings", {}).get("moment_selection", {}).get("mode", "viral_pipeline") 
-                     
+                 if not transcript_data.get("skip_transcription", False):
+                     logger.info("  2️⃣ Running AI Analzyer...")
+                     state_mgr.update_stage("MOMENT_SELECTION", "RUNNING", {"step": "AI Content Ranking"})
                      check_cancel(job_dir)
-                     
-                     if mode == "viral_pipeline":
-                         # === PRODUCTION VIRAL PIPELINE ===
-                         logger.info("     🚀 Mode: Viral Pipeline (Multi-Stage)")
-                         
-                         detector = ViralClipDetector(config["settings"], provider)
-                         
-                         # Get segments from full transcript
-                         segments = transcript_data.get("segments", [])
-                         
-                         # Determine genre (default 'general' or from config)
-                         content_type = config.get("settings", {}).get("moment_selection", {}).get("content_type", "general")
-                         
-                         # Run Pipeline
-                         viral_clips = detector.find_viral_clips(segments, genre=content_type)
-                         
-                         # Convert to standard format
-                         ranked_moments = []
-                         full_segments = transcript_data.get("segments", [])
-                         
-                         for c in viral_clips:
-                             # Refine boundaries (Snap to sentence)
-                             # Note: ClipCandidate times are already float, but let's ensure they match segment boundaries exactly if possible
-                             # The detector's stage 1 prompt asks for alignment, but LLMs drift.
-                             # Let's verify against segments.
-                             start_time = c.start_time
-                             end_time = c.end_time
-                             
-                             # Find nearest actual segment boundaries
-                             # (Simple nearest neighbor search)
-                             nearest_start_seg = min(full_segments, key=lambda s: abs(s.get('start', 0) - start_time)) if full_segments else None
-                             nearest_end_seg = min(full_segments, key=lambda s: abs(s.get('end', 0) - end_time)) if full_segments else None
-                             
-                             if nearest_start_seg and nearest_end_seg:
-                                 # Snap if within 2 seconds deviation (otherwise trust LLM specific timestamp if intended)
-                                 # Actually, stricter: trust nearest segment boundary to avoid audio cutoffs.
-                                 start_time = nearest_start_seg.get('start', start_time)
-                                 end_time = nearest_end_seg.get('end', end_time)
-                             
-                             ranked_moments.append({
-                                 'start': start_time,
-                                 'end': end_time,
-                                 'score': c.scores.get('final_score', 0),
-                                 'reason': f"{c.reasoning.get('why_viral', 'High Viral Potential')} (H:{c.scores.get('duration_zone')})",
-                                 'transcript': c.transcript_text,
-                                 'clip_id': c.clip_id
-                             })
-                         
-                         method_used = "viral_pipeline_v1"
 
-                     elif mode == "semantic":
-                         # === FREWILL MODE ===
-                         logger.info("     🧠 Mode: Semantic Segmentation (True Freewill)")
-                         full_text_with_timestamps = ""
-                         for seg in transcript_data.get("segments", []):
-                             start = seg.get('start', 0)
-                             end = seg.get('end', 0)
-                             text = seg.get('text', '').strip()
-                             full_text_with_timestamps += f"[{start:.1f}s - {end:.1f}s] {text}\n"
+                     try:
+                         print(f"DEBUG: Calling get_provider with settings keys: {list(config.get('settings', {}).keys())}", flush=True)
+                         # provider = get_provider(config["settings"])
+                         # Manually instantiate for now if get_provider is flaky, but get_provider should be fixed.
+                         # Using Config to decide provider
+                         provider_name = config.get("settings", {}).get("moment_selection", {}).get("provider", "local")
+                         if provider_name == "groq": provider = GroqProvider()
+                         elif provider_name == "gemini": provider = GeminiProvider()
+                         else: provider = LocalProvider()
+                         
+                         logger.info(f"     Using Provider: {provider.__class__.__name__}")
+                         
+                         # Check Mode
+                         mode = config.get("settings", {}).get("moment_selection", {}).get("mode", "viral_pipeline") 
+                         
+                         check_cancel(job_dir)
+                         
+                         if mode == "viral_pipeline":
+                             # === PRODUCTION VIRAL PIPELINE ===
+                             logger.info("     🚀 Mode: Viral Pipeline (Multi-Stage)")
                              
-                         ranked_moments = provider.get_semantic_segments(full_text_with_timestamps, config["settings"])
-                         method_used = f"{provider_name}_semantic"
-                     else:
-                         # === LEGACY RANKING MODE ===
-                         logger.info("     📊 Mode: Candidate Ranking (Sliding Window)")
-                         print("DEBUG: Calling get_ranked_moments...", flush=True)
-                         ranked_moments = provider.get_ranked_moments(candidates, config["settings"])
-                         method_used = f"{provider_name}_ranking"
-                     
-                     top_score = ranked_moments[0]['score'] if ranked_moments else 0
-                     logger.info(f"     Top Moment Score: {top_score}")
-                     
-                 except Exception as e:
-                     logger.error(f"AI Analysis failed: {e}")
-                     # Fix #1: Fallback to pre-filter results
-                     logger.warning("⚠️ AI failed. Using pre-filter results (candidates) as fallback.")
-                     ranked_moments = [
-                         {**c, 'score': 50, 'reason': f'Fallback (Error: {str(e)})'} for c in candidates
-                     ]
-                     method_used = "fallback_prefilter"
+                             detector = ViralClipDetector(config["settings"], provider)
+                             
+                             # Get segments from full transcript
+                             segments = transcript_data.get("segments", [])
+                             
+                             # Determine genre (default 'general' or from config)
+                             content_type = config.get("settings", {}).get("moment_selection", {}).get("content_type", "general")
+                             
+                             # Run Pipeline
+                             viral_clips = detector.find_viral_clips(segments, genre=content_type)
+                             
+                             # Convert to standard format
+                             ranked_moments = []
+                             full_segments = transcript_data.get("segments", [])
+                             
+                             for c in viral_clips:
+                                 # Refine boundaries (Snap to sentence)
+                                 # Note: ClipCandidate times are already float, but let's ensure they match segment boundaries exactly if possible
+                                 # The detector's stage 1 prompt asks for alignment, but LLMs drift.
+                                 # Let's verify against segments.
+                                 start_time = c.start_time
+                                 end_time = c.end_time
+                                 
+                                 # Find nearest actual segment boundaries
+                                 # (Simple nearest neighbor search)
+                                 nearest_start_seg = min(full_segments, key=lambda s: abs(s.get('start', 0) - start_time)) if full_segments else None
+                                 nearest_end_seg = min(full_segments, key=lambda s: abs(s.get('end', 0) - end_time)) if full_segments else None
+                                 
+                                 if nearest_start_seg and nearest_end_seg:
+                                     # Snap if within 2 seconds deviation (otherwise trust LLM specific timestamp if intended)
+                                     # Actually, stricter: trust nearest segment boundary to avoid audio cutoffs.
+                                     start_time = nearest_start_seg.get('start', start_time)
+                                     end_time = nearest_end_seg.get('end', end_time)
+                                 
+                                 ranked_moments.append({
+                                     'start': start_time,
+                                     'end': end_time,
+                                     'score': c.scores.get('final_score', 0),
+                                     'reason': f"{c.reasoning.get('why_viral', 'High Viral Potential')} (H:{c.scores.get('duration_zone')})",
+                                     'transcript': c.transcript_text,
+                                     'clip_id': c.clip_id
+                                 })
+                             
+                             method_used = "viral_pipeline_v1"
+
+                         elif mode == "semantic":
+                             # === FREWILL MODE ===
+                             logger.info("     🧠 Mode: Semantic Segmentation (True Freewill)")
+                             full_text_with_timestamps = ""
+                             for seg in transcript_data.get("segments", []):
+                                 start = seg.get('start', 0)
+                                 end = seg.get('end', 0)
+                                 text = seg.get('text', '').strip()
+                                 full_text_with_timestamps += f"[{start:.1f}s - {end:.1f}s] {text}\n"
+                                 
+                             ranked_moments = provider.get_semantic_segments(full_text_with_timestamps, config["settings"])
+                             method_used = f"{provider_name}_semantic"
+                         else:
+                             # === LEGACY RANKING MODE ===
+                             logger.info("     📊 Mode: Candidate Ranking (Sliding Window)")
+                             print("DEBUG: Calling get_ranked_moments...", flush=True)
+                             ranked_moments = provider.get_ranked_moments(candidates, config["settings"])
+                             method_used = f"{provider_name}_ranking"
+                         
+                         top_score = ranked_moments[0]['score'] if ranked_moments else 0
+                         logger.info(f"     Top Moment Score: {top_score}")
+                         
+                     except Exception as e:
+                         logger.error(f"AI Analysis failed: {e}")
+                         # Fix #1: Fallback to pre-filter results
+                         logger.warning("⚠️ AI failed. Using pre-filter results (candidates) as fallback.")
+                         ranked_moments = [
+                             {**c, 'score': 50, 'reason': f'Fallback (Error: {str(e)})'} for c in candidates
+                         ]
+                         method_used = "fallback_prefilter"
                  
                  check_cancel(job_dir)
 
@@ -996,7 +1059,9 @@ def run_job(url, job_id, config, status_callback=None, log_callback=None, log_fi
                         logger.info(f"📤 Sending {len(rendered_clips)} clips via Telegram Worker...")
                         
                         for i, clip in enumerate(rendered_clips):
-                            caption = f"Job {job_id} - Clip {clip['clip_idx']} ({i+1}/{len(rendered_clips)})\n{url}"
+                            # Include niche in caption if specified
+                            niche_info = f" | Niche: {niche}" if niche != "auto" else ""
+                            caption = f"Job {job_id} - Clip {clip['clip_idx']} ({i+1}/{len(rendered_clips)}){niche_info}\n{url}"
                             
                             # Use Rich Callback: approve:<job_id>:<clip_idx>
                             msg = local_bot.send_video_for_approval(
@@ -1336,9 +1401,10 @@ def run_job(url, job_id, config, status_callback=None, log_callback=None, log_fi
                         
                         # Send Video
                         logger.info(f"📤 Sending video to Telegram (Clip {current_idx})...")
+                        niche_info = f" | Niche: {niche}" if niche != "auto" else ""
                         msg = bot.send_video_for_approval(
                             str(target_video), 
-                            caption=f"Job {job_id} [{current_idx}]\n{url}",
+                            caption=f"Job {job_id} [{current_idx}]{niche_info}\n{url}",
                             job_id=job_id,
                             clip_idx=current_idx
                         )
@@ -1428,6 +1494,10 @@ def main():
     parser.add_argument("--config", help="JSON Config String (Overrides)")
     parser.add_argument("--log_file", help="Custom Log File Path")
     parser.add_argument("--output_dir", help="Custom Output Directory")
+    parser.add_argument("--mode", choices=["smart", "legacy"], default=None,
+                        help="Processing mode: 'smart' (VAD + sampling) or 'legacy' (full transcription). Default from config.")
+    parser.add_argument("--niche", choices=["podcast", "comedy", "educational", "motivational", "storytelling", "tutorial", "default", "auto"], default="auto",
+                        help="Content niche for Indonesian-optimized viral detection. 'auto' detects genre automatically.")
     
     args, unknown = parser.parse_known_args()
 
@@ -1453,6 +1523,15 @@ def main():
             except Exception as e:
                 print(f"❌ Config Merge Failed: {e}")
                 return
+        
+        # Override mode if specified via CLI
+        if args.mode:
+            if "settings" not in config:
+                config["settings"] = {}
+            if "smart_mode" not in config["settings"]:
+                config["settings"]["smart_mode"] = {}
+            config["settings"]["smart_mode"]["default_mode"] = args.mode
+            print(f"🔧 Mode Override: {args.mode}")
 
         # Override Output Dir if provided
         if args.output_dir:
@@ -1462,7 +1541,8 @@ def main():
             url=args.youtube_url, 
             job_id=args.job_id, 
             config=config, 
-            log_file_override=args.log_file
+            log_file_override=args.log_file,
+            niche=args.niche
         )
         sys.exit(0 if success else 1)
 
