@@ -24,12 +24,12 @@ class ClipCandidate:
     rank: Optional[int] = None
 
 class LLMCache:
-    """Simple file-based cache for LLM responses."""
+    """Simple cache for LLM responses with automatic cleanup and size limits."""
     
-    def __init__(self, cache_file: str, ttl_hours: int = 24):
+    def __init__(self, cache_file: str = 'cache/llm_responses.json', ttl_hours: int = 24, max_entries: int = 1000):
         self.cache_file = Path(cache_file)
-        self.cache_file.parent.mkdir(parents=True, exist_ok=True)
         self.ttl = timedelta(hours=ttl_hours)
+        self.max_entries = max_entries
         self.cache = self._load_cache()
     
     def _load_cache(self) -> Dict:
@@ -43,6 +43,35 @@ class LLMCache:
             return {}
     
     def _save_cache(self):
+        """Save cache with automatic cleanup and size limit enforcement."""
+        # Step 1: Cleanup expired entries
+        now = datetime.now()
+        expired_keys = [
+            key for key, entry in self.cache.items()
+            if now - datetime.fromisoformat(entry.get('timestamp', '1970-01-01T00:00:00')) >= self.ttl
+        ]
+        
+        if expired_keys:
+            logger.debug(f"🧹 Cleaning up {len(expired_keys)} expired cache entries")
+            for key in expired_keys:
+                del self.cache[key]
+        
+        # Step 2: Enforce max entries (LRU eviction)
+        if len(self.cache) > self.max_entries:
+            # Sort by timestamp (oldest first)
+            sorted_entries = sorted(
+                self.cache.items(),
+                key=lambda x: x[1].get('timestamp', '1970-01-01T00:00:00')
+            )
+            
+            # Keep only the newest max_entries
+            entries_to_remove = len(self.cache) - self.max_entries
+            logger.info(f"🧹 Cache size limit reached: removing {entries_to_remove} oldest entries (limit: {self.max_entries})")
+            
+            for key, _ in sorted_entries[:entries_to_remove]:
+                del self.cache[key]
+        
+        # Step 3: Save to file
         with open(self.cache_file, 'w', encoding='utf-8') as f:
             json.dump(self.cache, f, indent=2)
     
@@ -79,6 +108,48 @@ class LLMCache:
             'context_id': context_id  # Store for debugging
         }
         self._save_cache()
+    
+    def get_stats(self) -> dict:
+        """Get cache statistics for monitoring and debugging."""
+        if not self.cache:
+            return {
+                'total_entries': 0,
+                'expired_entries': 0,
+                'unique_contexts': 0,
+                'oldest_entry': None,
+                'newest_entry': None,
+                'estimated_size_kb': 0
+            }
+        
+        now = datetime.now()
+        expired_count = 0
+        timestamps = []
+        contexts = set()
+        
+        for entry in self.cache.values():
+            ts_str = entry.get('timestamp', '1970-01-01T00:00:00')
+            ts = datetime.fromisoformat(ts_str)
+            timestamps.append(ts)
+            
+            if now - ts >= self.ttl:
+                expired_count += 1
+            
+            context = entry.get('context_id')
+            if context:
+                contexts.add(context)
+        
+        # Estimate file size
+        cache_json = json.dumps(self.cache)
+        size_kb = len(cache_json.encode('utf-8')) / 1024
+        
+        return {
+            'total_entries': len(self.cache),
+            'expired_entries': expired_count,
+            'unique_contexts': len(contexts),
+            'oldest_entry': min(timestamps).isoformat() if timestamps else None,
+            'newest_entry': max(timestamps).isoformat() if timestamps else None,
+            'estimated_size_kb': round(size_kb, 2)
+        }
 
 class RateLimitedLLM:
     """Wrapper for LLM with rate limiting and queuing."""
