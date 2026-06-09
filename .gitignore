@@ -78,6 +78,9 @@ config/client_secret.json
 config/youtube_credentials*.json
 config/app_config.yaml
 
+# Embedded projects
+yt-short-clipper/
+
 # Runtime data (job artifacts, state DB, logs, cache)
 runtime/
 cache/
