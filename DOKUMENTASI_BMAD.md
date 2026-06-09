@@ -1,6 +1,6 @@
 # Dokumentasi Struktur Repositori BMAD
 
-Dokumen ini berisi peta lengkap dari repositori **BMAD (Bot Multi Akun & Dashboard)** beserta penjelasan detail dari setiap folder dan file, terutama setelah dilakukannya arsitektur *clean-up* pada sesi audit.
+Dokumen ini berisi peta lengkap dari repositori **BMAD (Batch Moment Auto-Detector)** beserta penjelasan detail dari setiap folder dan file, terutama setelah dilakukannya arsitektur *clean-up* pada sesi audit.
 
 ## 📁 Struktur Root Direktori
 Di bawah ini adalah file dan folder yang berada di level utama (root) dari folder `d:\BMAD`:

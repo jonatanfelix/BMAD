@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/status-production%20ready-brightgreen" alt="Production Ready">
+  <img src="https://img.shields.io/badge/status-v0.1.0%20beta-orange" alt="v0.1.0 Beta">
   <img src="https://img.shields.io/badge/cost-$0%2Fmonth-success" alt="$0/month">
   <img src="https://img.shields.io/badge/tests-93%20passing-blue" alt="93 Tests">
   <img src="https://img.shields.io/badge/license-MIT-yellow" alt="MIT">
@@ -11,7 +11,7 @@
 
 BMAD watches long-form YouTube content, finds the most viral moments, and turns them into perfectly edited vertical shorts. Then it uploads them. Then it **learns** which ones perform best. All automatically.
 
-> *One cron job. Zero human touch. Infinite content.*
+> *One cron job. A few API keys. Then it runs.*
 
 ---
 
@@ -68,7 +68,7 @@ BMAD exploits free-tier APIs like a boss:
 | **FFmpeg** | Video rendering | Free (open source) |
 | **YouTube API** | Upload | Free (your quota) |
 
-**Total: $0.00/month.** No subscriptions. No credits. No "free trial that ends."
+**Total: $0.00/month** on free-tier APIs for personal use. Heavy usage may hit rate limits — upgrade only if needed. No mandatory paid subscriptions.
 
 ---
 
@@ -101,7 +101,7 @@ BMAD is the only open-source Shorts tool with a **closed feedback loop**:
 4. **Recommends** weight adjustments to the scoring algorithm
 5. **Persists** everything to SQLite for long-term learning
 
-> It literally gets better the more you use it. No other tool does this.
+> It gets better the more you use it — learning from real performance data.
 
 ---
 
@@ -130,7 +130,7 @@ Optimized for **Bahasa Indonesia** content. Works for English too with config tw
 
 ```bash
 # 1. Clone
-git clone https://github.com/YOUR_USER/BMAD.git && cd BMAD
+git clone https://github.com/jonatanfelix/BMAD.git && cd BMAD
 
 # 2. Install
 python -m venv venv && source venv/bin/activate
@@ -181,7 +181,7 @@ http://localhost:5000
 
 ```
 BMAD/
-├── runner.py                     # Main orchestrator (planned refactor)
+├── runner.py                     # Main orchestrator (3,126 lines — targeted for refactor)
 ├── modules/
 │   ├── smart_pipeline_v2.py      # V2: text-first AI pipeline
 │   ├── candidate_scorer.py       # Viral potential scoring + audience fit
@@ -250,6 +250,18 @@ Change `hardware:` in `app_config.yaml` to enable GPU acceleration.
 | Telegram bot | Approval notifications | [@BotFather](https://t.me/BotFather) — free |
 | `cookies.txt` | YouTube download (Netscape) | Export from browser extension |
 | `client_secret.json` | YouTube upload (OAuth) | [Google Cloud Console](https://console.cloud.google.com) |
+
+---
+
+## ⚠️ Disclaimer
+
+BMAD automates YouTube Shorts creation — you are responsible for:
+- Following [YouTube's Terms of Service](https://www.youtube.com/t/terms)
+- Respecting copyright on source videos
+- Obtaining necessary permissions for content you don't own
+- Complying with local laws on automated uploads
+
+This tool is designed for **content you own or have permission to use**. Don't re-upload other people's videos.
 
 ---
 
