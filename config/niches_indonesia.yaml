@@ -1,0 +1,457 @@
+# ========================================
+# INDONESIAN NICHE CONFIGURATION
+# Optimized for TikTok, YouTube Shorts, Instagram Reels
+# ========================================
+
+# PRIORITY NICHE: PODCAST (Indonesian Market)
+podcast:
+  name: "Podcast Cuplikan"
+  description: "Interview clips, Q&A moments, conversation highlights"
+  
+  # Duration optimized for Indonesian platform behavior
+  duration:
+    optimal: [45, 90]      # Sweet spot for context + engagement
+    acceptable: [35, 105]  # Stretch zone with penalty
+    min: 30                # Absolute minimum
+    max: 120               # Absolute maximum
+  
+  # Scoring thresholds (stricter for podcast quality)
+  thresholds:
+    minimum_total_score: 28    # Out of 40 (70% pass rate)
+    minimum_hook_score: 7      # Strong opening needed
+    minimum_shareability: 8    # Quotable moments critical
+    minimum_coherence: 8       # Context matters
+  
+  # Scoring weights (total 35 max for podcast)
+  weights:
+    hook: 8              # Strong question/statement
+    shareability: 10     # CRITICAL: Quotable/viral moments
+    coherence: 9         # Context needed for Q&A
+    platform_fit: 8      # Duration + pacing
+  
+  # Indonesian viral triggers
+  viral_triggers:
+    primary:
+      - "kontroversial"
+      - "hot take"
+      - "unpopular opinion"
+      - "ngakak"
+      - "debat seru"
+    secondary:
+      - "deep"
+      - "bikin mikir"
+      - "relate banget"
+      - "quote viral"
+      - "honest take"
+      - "plot twist"
+      - "shocking"
+  
+  # Platform-specific optimizations
+  platforms:
+    tiktok:
+      ideal_duration: [45, 75]
+      hook_critical: true
+      fast_pacing: true
+    youtube_shorts:
+      ideal_duration: [50, 90]
+      context_ok: true
+      slower_pacing: true
+    instagram_reels:
+      ideal_duration: [45, 80]
+      visual_emphasis: true
+      medium_pacing: true
+
+  smart_v2:
+    duration_target_sec: [25, 45]
+    weight_overrides:
+      pacing: 0.7
+      retention: 1.3
+      closure: 1.2
+    hook_examples_strong:
+      - "Gue pernah ngobrol sama orang yang dapet 1 miliar dari nol..."
+      - "Satu hal yang jarang dibahas soal bisnis online di Indonesia..."
+      - "Ini yang terjadi waktu gue berhenti kerja kantor 5 tahun lalu..."
+      - "Ternyata 90% orang yang mulai podcast gagal karena alasan ini..."
+    hook_examples_weak:
+      - "Oke jadi tadi kita lagi ngomongin soal topik yang menarik..."
+      - "Balik lagi ke pembahasan sebelumnya ya..."
+      - "Nah jadi intinya adalah kita perlu memahami bahwa..."
+
+# COMEDY / STAND-UP
+comedy:
+  name: "Comedy / Stand-up"
+  description: "Jokes, punchlines, funny moments"
+  
+  duration:
+    optimal: [20, 40]
+    acceptable: [15, 50]
+    min: 15
+    max: 60
+  
+  thresholds:
+    minimum_total_score: 30    # Stricter (must be funny!)
+    minimum_hook_score: 8      # Instant funny
+    minimum_shareability: 9    # Replay value critical
+    minimum_coherence: 5       # Setup+punchline enough
+  
+  weights:
+    hook: 10             # CRITICAL: Instant attention
+    shareability: 10     # CRITICAL: Replay value
+    coherence: 6         # Less important (joke structure)
+    platform_fit: 9      # Speed matters
+  
+  viral_triggers:
+    primary:
+      - "relate banget"
+      - "ngakak"
+      - "garing tapi lucu"
+    secondary:
+      - "dark humor"
+      - "observational"
+      - "self-deprecating"
+      - "unexpected twist"
+      - "reaksi epic"
+
+  smart_v2:
+    duration_target_sec: [15, 35]
+    weight_overrides:
+      pacing: 1.6
+      retention: 0.9
+      closure: 0.8
+    hook_examples_strong:
+      - "POV: kamu ketemu tipe orang ini di kantor setiap hari..."
+      - "Ini yang terjadi kalau orang introvert dipaksa public speaking..."
+      - "Ekspektasi vs realita kerja remote yang nggak ada yang ngasih tau..."
+    hook_examples_weak:
+      - "Halo gaes, hari ini gue mau bikin video yang lucu..."
+      - "Jadi ceritanya kemarin gue lagi di..."
+
+# EDUCATIONAL / TIPS
+educational:
+  name: "Edukasi / Tips"
+  description: "How-to, explanations, facts, life hacks"
+  
+  duration:
+    optimal: [45, 75]
+    acceptable: [35, 90]
+    min: 30
+    max: 120
+  
+  thresholds:
+    minimum_total_score: 25    # More lenient (value > virality)
+    minimum_hook_score: 6
+    minimum_shareability: 7
+    minimum_coherence: 9       # Completeness critical
+  
+  weights:
+    hook: 7
+    shareability: 8
+    coherence: 10        # CRITICAL: Complete explanation
+    platform_fit: 7
+  
+  viral_triggers:
+    primary:
+      - "tips"
+      - "cara"
+      - "tutorial"
+      - "fakta menarik"
+    secondary:
+      - "life hack"
+      - "salah kaprah"
+      - "hemat"
+      - "skill baru"
+
+  smart_v2:
+    duration_target_sec: [35, 60]
+    weight_overrides:
+      pacing: 1.0
+      retention: 1.4
+      closure: 1.3
+    hook_examples_strong:
+      - "5 kesalahan yang bikin investasi kamu rugi tanpa sadar..."
+      - "Cara ini dipakai semua orang tapi ternyata salah besar..."
+      - "Yang gue pelajari setelah 3 tahun belajar coding sendirian..."
+    hook_examples_weak:
+      - "Hari ini kita akan belajar tentang konsep dasar dari..."
+      - "Selamat datang di video tutorial kali ini, kita akan membahas..."
+
+gaming:
+  smart_v2:
+    duration_target_sec: [20, 45]
+    weight_overrides:
+      pacing: 1.4
+      retention: 1.1
+      closure: 0.9
+    hook_examples_strong:
+      - "Glitch ini bikin gue dapat item legendary tanpa grinding sama sekali..."
+      - "Cara ini harusnya di-ban tapi masih works sampai sekarang..."
+      - "Gue nemu exploit yang bikin rank push jadi 10x lebih cepet..."
+    hook_examples_weak:
+      - "Hai guys welcome back, hari ini kita main lagi..."
+      - "Oke jadi gue lagi main dan kebetulan nemu sesuatu..."
+
+finance:
+  smart_v2:
+    duration_target_sec: [30, 55]
+    weight_overrides:
+      pacing: 1.0
+      retention: 1.5
+      closure: 1.4
+    hook_examples_strong:
+      - "Gue kehilangan 20 juta karena nggak tau aturan pajak ini..."
+      - "Investasi yang kelihatan aman ini punya risiko tersembunyi..."
+      - "Cara orang kaya nabung yang nggak pernah diajarkan di sekolah..."
+    hook_examples_weak:
+      - "Hari ini kita mau bahas tentang pentingnya menabung..."
+      - "Jadi financial planning itu adalah hal yang sangat penting untuk..."
+
+# MOTIVATIONAL / QUOTES
+motivational:
+  name: "Motivasi / Quotes"
+  description: "Inspirational messages, life lessons, wisdom"
+  
+  duration:
+    optimal: [60, 90]
+    acceptable: [45, 105]
+    min: 30
+    max: 120
+  
+  thresholds:
+    minimum_total_score: 28
+    minimum_hook_score: 8
+    minimum_shareability: 9    # Share-worthy quotes
+    minimum_coherence: 7
+  
+  weights:
+    hook: 9              # Emotional grab
+    shareability: 10     # CRITICAL: Inspiring message
+    coherence: 8
+    platform_fit: 8
+  
+  viral_triggers:
+    primary:
+      - "inspiring"
+      - "deep"
+      - "bikin semangat"
+    secondary:
+      - "pelajaran hidup"
+      - "quote viral"
+      - "motivasi"
+      - "ngena banget"
+
+# STORYTELLING
+storytelling:
+  name: "Storytime / Cerita"
+  description: "Narratives, anecdotes, personal stories"
+  
+  duration:
+    optimal: [60, 90]
+    acceptable: [45, 120]
+    min: 40
+    max: 150
+  
+  thresholds:
+    minimum_total_score: 26
+    minimum_hook_score: 8
+    minimum_shareability: 7
+    minimum_coherence: 9       # Complete arc needed
+  
+  weights:
+    hook: 9
+    shareability: 8
+    coherence: 10        # CRITICAL: Narrative complete
+    platform_fit: 7
+  
+  viral_triggers:
+    primary:
+      - "plot twist"
+      - "seru banget"
+      - "shocking"
+    secondary:
+      - "inspiratif"
+      - "struggle to success"
+      - "pelajaran hidup"
+      - "nostalgia"
+
+# TUTORIAL / DEMO
+tutorial:
+  name: "Tutorial / Demo"
+  description: "Step-by-step instructions, demonstrations"
+  
+  duration:
+    optimal: [60, 120]
+    acceptable: [45, 150]
+    min: 40
+    max: 180
+  
+  thresholds:
+    minimum_total_score: 24    # Most lenient (utility > virality)
+    minimum_hook_score: 6
+    minimum_shareability: 6
+    minimum_coherence: 10      # Completeness critical
+  
+  weights:
+    hook: 7
+    shareability: 7
+    coherence: 10        # CRITICAL: All steps included
+    platform_fit: 6      # Length OK if valuable
+  
+  viral_triggers:
+    primary:
+      - "cara mudah"
+      - "langkah-langkah"
+      - "tutorial"
+    secondary:
+      - "murah meriah"
+      - "pemula juga bisa"
+      - "cepat"
+      - "tested & proven"
+
+# DEFAULT / GENERAL
+default:
+  name: "General / Mixed"
+  description: "Fallback when genre unclear"
+  
+  duration:
+    optimal: [30, 60]
+    acceptable: [20, 75]
+    min: 15
+    max: 90
+  
+  thresholds:
+    minimum_total_score: 25
+    minimum_hook_score: 7
+    minimum_shareability: 7
+    minimum_coherence: 7
+  
+  weights:
+    hook: 8
+    shareability: 8
+    coherence: 8
+    platform_fit: 8
+  
+  viral_triggers:
+    primary:
+      - "relate banget"
+      - "bikin mikir"
+      - "inspiring"
+    secondary:
+      - "useful info"
+      - "ngena banget"
+      - "quotable"
+      - "trending topic"
+
+# DRAMA / DEBATE (NEW - Research-Backed 2025)
+drama_debate:
+  name: "Drama / Debat"
+  description: "Heated arguments, controversial takes, intellectual conflict"
+  
+  duration:
+    optimal: [45, 90]
+    acceptable: [30, 105]
+    min: 30
+    max: 120
+  
+  thresholds:
+    minimum_total_score: 28
+    minimum_hook_score: 8
+    minimum_shareability: 9    # Comment-bait = high share
+    minimum_coherence: 8       # Full exchange needed
+  
+  weights:
+    hook: 9
+    shareability: 10     # CRITICAL: Debate = engagement
+    coherence: 9         # Full claim/counter needed
+    platform_fit: 7
+  
+  viral_triggers:
+    primary:
+      - "debat seru"
+      - "kontroversial"
+      - "skakmat"
+      - "hot take"
+    secondary:
+      - "speechless"
+      - "plot twist"
+      - "jujurly"
+      - "no debat"
+  
+  # Deddy Corbuzier technique
+  padding:
+    pre_roll: [3, 5]     # Capture conflict trigger
+    post_roll: [3, 5]    # Capture reaction silence
+
+# ========================================
+# GLOBAL SETTINGS (Apply to all niches)
+# ========================================
+
+global:
+  # Language detection (Indonesian + English mix)
+  language:
+    primary: "id"           # Indonesian
+    secondary: "en"         # English
+    allow_code_switching: true
+  
+  # Platform priorities (Indonesian market)
+  platform_priority:
+    - "tiktok"              # #1 for Indonesian youth
+    - "youtube_shorts"      # #2 growing fast
+    - "instagram_reels"     # #3 still relevant
+  
+  # Universal Indonesian viral triggers
+  universal_triggers:
+    - "relate banget"
+    - "ngakak"
+    - "bikin mikir"
+    - "viral"
+    - "trending"
+    - "epic"
+    - "gaskeun"
+    - "gaspol"
+    - "mager"
+    - "FOMO"
+    - "bucin"
+    - "receh"
+    - "healing"
+    - "jujurly"
+    - "valid"
+    - "no debat"
+    - "67"
+  
+  # Proven hook patterns (Indonesia 2025)
+  hook_patterns:
+    curiosity_gap: "Lu tau ga kenapa [Fact]?"
+    loss_aversion: "Stop [Action] kalau gamau [Consequence]!"
+    value_promise: "Cuma [Time], [Result]..."
+    pov_relatability: "POV: Lo lagi [Situation]..."
+  
+  # 2-Second Cliff Rule
+  cliff_rule:
+    filler_words_blacklist:
+      - "Jadi"
+      - "Emm"
+      - "Oke guys"
+      - "Nah"
+      - "Sebenarnya"
+      - "Oke jadi"
+      - "Oke hari ini"
+      - "Sebelum itu"
+  
+  # Output limits
+  output:
+    max_clips_per_video: 5
+    min_clips_per_video: 1
+    rank_by: "duration_adjusted_score"
+  
+  # Quality gates
+  quality:
+    reject_incomplete_sentences: true
+    reject_mid_word_cuts: true
+    require_hook: true
+    require_payoff: true
+  
+  # Auto-detection fallback
+  auto_detect:
+    enabled: true
+    confidence_threshold: 0.7
+    fallback_to_default: true

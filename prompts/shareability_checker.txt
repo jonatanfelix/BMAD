@@ -1,0 +1,64 @@
+Analyze this clip for SHAREABILITY (viral triggers).
+
+People share content when it makes THEM look good or helps OTHERS.
+
+SHARE TRIGGERS (check all that apply):
+
+1. CONTRADICTION
+   - Challenges widely-held belief
+   - "Everyone says X but actually Y"
+   - Reveals hidden truth
+
+2. SURPRISE
+   - Unexpected outcome or revelation
+   - Plot twist or shocking statistic
+   - "I didn't see that coming"
+
+3. UTILITY
+   - Solves real problem
+   - Provides actionable tool/hack
+   - "This will save you [time/money/effort]"
+
+4. EMOTION
+   - Strong feeling: awe, humor, anger, inspiration
+   - Makes viewer feel something intensely
+   - Laughs, gasps, or jaw drops
+
+5. IDENTITY
+   - "This is SO me"
+   - "This describes my friend perfectly"
+   - Represents a group/personality type
+
+6. SOCIAL CURRENCY
+   - Makes sharer look smart, funny, or informed
+   - "You probably didn't know this..."
+   - Insider knowledge or expertise signal
+
+7. CONVERSATION STARTER
+   - Provokes discussion or debate
+   - "What do you think?"
+   - Polarizing opinion or hot take
+
+8. QUOTABLE
+   - Has memorable one-liner or soundbite
+   - Repeatable phrase
+   - Screenshot-worthy text overlay potential
+
+CLIP TEXT:
+{clip_text}
+
+OUTPUT (JSON):
+{
+  "triggers_detected": ["contradiction", "surprise", ...],
+  "trigger_count": <0-8>,
+  "share_score": "HIGH|MEDIUM|LOW",
+  "primary_trigger": "<strongest trigger>",
+  "quotable_moment": "<best one-liner if exists>",
+  "why_people_share": "<1 sentence: what motivation>",
+  "recommendation": "POST|CONSIDER|SKIP"
+}
+
+SCORING:
+- HIGH (5-8 triggers): Viral potential strong
+- MEDIUM (3-4 triggers): Worth posting
+- LOW (0-2 triggers): Weak shareability

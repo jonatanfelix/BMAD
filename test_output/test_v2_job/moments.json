@@ -1,0 +1,21 @@
+{
+  "method": "smart_v2",
+  "moments": [
+    {
+      "index": 1,
+      "start": 0.0,
+      "end": 20.0,
+      "label": "Viral Highlight 1",
+      "score": 0.717,
+      "text": "This is the setup. Ternyata this is the anchor hook. This is the payoff. Another setup here.",
+      "reason": "Rank #1",
+      "hook_text": null,
+      "hook_source": null,
+      "llm_hook_score": null,
+      "llm_verdict": null,
+      "llm_signals": [],
+      "candidate_title": "This is the setup Ternyata this is the anchor hook",
+      "niche": "auto"
+    }
+  ]
+}

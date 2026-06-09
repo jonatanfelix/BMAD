@@ -10,6 +10,7 @@ import time
 import socket
 import webbrowser
 import threading
+import subprocess
 from dotenv import load_dotenv
 
 # Fix UTF-8 encoding for Windows console (emojis)
@@ -27,10 +28,16 @@ from ui.jobstore import JobStore
 from modules.queue_manager import QueueManager
 from modules.config import ConfigMerger
 from modules.bot_manager import BotManager
+from modules.youtube_autotrigger import ensure_autotrigger_running
 
-# Configure Flask to use absolute path for static
+# Static assets (React build)
 static_folder = root_dir / "ui" / "static"
-app = Flask(__name__, static_folder=str(static_folder), static_url_path='')
+
+# IMPORTANT:
+# Do NOT use static_url_path='' here.
+# Flask's built-in catch-all static route can shadow variable API routes (e.g. /api/v1/jobs/<job_id>/...).
+# We serve the SPA and its assets explicitly via send_from_directory below.
+app = Flask(__name__, static_folder=None)
 app.config['SECRET_KEY'] = 'bmad-secret-key-change-in-production'
 
 # Enable CORS for all domains
@@ -229,7 +236,6 @@ def submit_job_via_bot(url, chat_id=None):
         options = {
             "provider": "groq", 
             "source": "telegram",
-            "youtube_profile": None,
             "skip_subs": False,
             "telegram_chat_id": chat_id # Mark for log forwarding
         }
@@ -246,6 +252,404 @@ def submit_job_via_bot(url, chat_id=None):
 
 # ============ HTTP Routes ============
 
+# ============ OpenClaw Approval API ============
+
+@app.route('/api/v1/jobs/<job_id>/clips/pending', methods=['GET'])
+def api_get_pending_clips(job_id):
+    """[OpenClaw] Get clips waiting for approval and their transcripts."""
+    job_dir = JOBS_DIR / job_id
+    if not job_dir.exists():
+        return jsonify({"error": "Job not found"}), 404
+        
+    state_file = job_dir / "state.json"
+    if not state_file.exists():
+        return jsonify({"error": "state.json not found"}), 404
+        
+    try:
+        with open(state_file, 'r', encoding='utf-8') as f:
+            state = json.load(f)
+            
+        approval_stage = state.get("stages", {}).get("APPROVAL", {})
+        approval_status = approval_stage.get("status")
+        if approval_status != "WAITING":
+            return jsonify({"error": f"Job is not WAITING for approval (status: {approval_status})"}), 400
+
+        # Prefer clips already captured by runner.py in APPROVAL.WAITING.
+        waiting_result = approval_stage.get("result", {}) or {}
+        waiting_clips = waiting_result.get("clips") or []
+        gated_out = waiting_result.get("gated_out") or []
+
+        # Load moments.json as a transcript fallback (if present)
+        moments_file = job_dir / "moments.json"
+        moments_data = []
+        if moments_file.exists():
+            try:
+                with open(moments_file, 'r', encoding='utf-8') as f:
+                    moments_data = json.load(f).get("moments", [])
+            except Exception:
+                moments_data = []
+
+        # Optional: enrich with pre/post context from clip_text_pack.json (if present)
+        # Keep context bounded to avoid payload bloat.
+        MAX_CONTEXT_CHARS = 800
+        pack_by_no = {}
+        try:
+            pack_path = job_dir / "clip_text_pack.json"
+            if pack_path.exists():
+                pack = json.loads(pack_path.read_text(encoding="utf-8"))
+                for c in (pack.get("clips") or []):
+                    try:
+                        no = int(c.get("clip_no"))
+                    except Exception:
+                        continue
+                    pack_by_no[no] = c
+        except Exception:
+            pack_by_no = {}
+
+        response_clips = []
+        for clip in waiting_clips:
+            idx = clip.get('clip_idx')
+            file_moment = None
+
+            # Transcript priority:
+            # 1) moment.transcript embedded by runner
+            # 2) moments.json segments joined
+            transcript = ""
+            moment = clip.get('moment') or {}
+            if isinstance(moment, dict):
+                transcript = str(moment.get('transcript') or "").strip()
+
+            if not transcript:
+                for m in moments_data:
+                    if m.get('clip_idx') == idx or m.get('index') == idx:
+                        file_moment = m
+                        texts = [s.get('text', '') for s in m.get('segments', [])]
+                        transcript = " ".join(texts).strip()
+                        break
+
+            if file_moment is None:
+                for m in moments_data:
+                    if m.get('clip_idx') == idx or m.get('index') == idx:
+                        file_moment = m
+                        break
+
+            path_val = clip.get('path')
+
+            # Candidate-level hook from moment-selection pipeline (if available)
+            candidate_hook_text = None
+            candidate_hook_source = None
+            llm_hook_score = None
+            llm_verdict = None
+            llm_signals = []
+            candidate_title = None
+            clip_niche = None
+            if isinstance(moment, dict):
+                candidate_hook_text = moment.get("hook_text")
+                candidate_hook_source = moment.get("hook_source")
+                llm_hook_score = moment.get("llm_hook_score")
+                llm_verdict = moment.get("llm_verdict")
+                candidate_title = moment.get("candidate_title")
+                clip_niche = moment.get("niche")
+
+                # Stable API shape: llm_signals is always list[str]
+                raw_sig = moment.get("llm_signals", [])
+                if isinstance(raw_sig, list):
+                    llm_signals = [str(x).strip() for x in raw_sig if str(x).strip()]
+                elif isinstance(raw_sig, dict):
+                    llm_signals = [
+                        str(k).strip()
+                        for k, v in raw_sig.items()
+                        if (float(v) > 0.0 if isinstance(v, (int, float)) else bool(v)) and str(k).strip()
+                    ]
+                elif raw_sig:
+                    llm_signals = [str(raw_sig).strip()]
+                else:
+                    llm_signals = []
+
+            # Fallback to moments.json metadata when approval moment dict is partial.
+            # NOTE: moments.json is a persisted snapshot (can be slightly stale while a job
+            # is still progressing). This fallback is intentional for read-only approval UI/
+            # OpenClaw context enrichment, and must not be used for write-sensitive decisions.
+            if isinstance(file_moment, dict):
+                if candidate_hook_text is None:
+                    candidate_hook_text = file_moment.get("hook_text")
+                if candidate_hook_source is None:
+                    candidate_hook_source = file_moment.get("hook_source")
+                if llm_hook_score is None:
+                    llm_hook_score = file_moment.get("llm_hook_score")
+                if llm_verdict is None:
+                    llm_verdict = file_moment.get("llm_verdict")
+                if not llm_signals:
+                    raw_sig = file_moment.get("llm_signals", [])
+                    if isinstance(raw_sig, list):
+                        llm_signals = [str(x).strip() for x in raw_sig if str(x).strip()]
+                    elif isinstance(raw_sig, dict):
+                        llm_signals = [
+                            str(k).strip()
+                            for k, v in raw_sig.items()
+                            if (float(v) > 0.0 if isinstance(v, (int, float)) else bool(v)) and str(k).strip()
+                        ]
+                    elif raw_sig:
+                        llm_signals = [str(raw_sig).strip()]
+                if candidate_title is None:
+                    candidate_title = file_moment.get("candidate_title")
+                if clip_niche is None:
+                    clip_niche = file_moment.get("niche")
+
+            # Render-level subtitle hook overlay metadata from SUBTITLE_<idx> stage
+            subtitle_hook_meta = None
+            subtitle_hook_meta_pending = True
+            subtitle_hook_meta_status = "PENDING"
+            try:
+                stage_key = f"SUBTITLE_{int(idx)}"
+                sub_stage = (state.get("stages", {}) or {}).get(stage_key, {}) or {}
+                sub_status = str(sub_stage.get("status") or "").upper()
+                sub_result = sub_stage.get("result") or {}
+                raw_meta = sub_result.get("hook_overlay_meta") if isinstance(sub_result, dict) else None
+                if isinstance(raw_meta, dict):
+                    subtitle_hook_meta = {
+                        "source": raw_meta.get("source"),
+                        "hook_text": raw_meta.get("hook_text"),
+                        "hook_density_score": raw_meta.get("hook_density_score"),
+                        "hook_phrase_start": raw_meta.get("hook_phrase_start"),
+                        "hook_phrase_end": raw_meta.get("hook_phrase_end"),
+                        "overlay_display_start": raw_meta.get("overlay_display_start"),
+                        "overlay_display_end": raw_meta.get("overlay_display_end"),
+                        "hint_alignment_score": raw_meta.get("hint_alignment_score"),
+                    }
+                    subtitle_hook_meta_pending = False
+                    subtitle_hook_meta_status = "AVAILABLE"
+                else:
+                    # Explicit null-state contract for consumers:
+                    # - PENDING: subtitle render not finished yet
+                    # - UNAVAILABLE: subtitle stage finished but no metadata written
+                    if sub_status in ("DONE", "FAILED", "SKIPPED"):
+                        subtitle_hook_meta_pending = False
+                        subtitle_hook_meta_status = "UNAVAILABLE"
+                    else:
+                        subtitle_hook_meta_pending = True
+                        subtitle_hook_meta_status = "PENDING"
+            except Exception:
+                subtitle_hook_meta = None
+                subtitle_hook_meta_pending = True
+                subtitle_hook_meta_status = "PENDING"
+
+            out_clip = {
+                "clip_idx": idx,
+                "path": str(Path(path_val).name) if path_val else None,
+                "transcript": transcript or "No transcript found",
+
+                # Upload gate (pre-approval)
+                "upload_gate": clip.get("upload_gate"),
+
+                # Optional context (when available)
+                "pre_context": None,
+                "post_context": None,
+
+                # Hook metadata chain (selection -> render)
+                "hook_text_candidate": candidate_hook_text,
+                "hook_source_candidate": candidate_hook_source,
+                "llm_hook_score": llm_hook_score,
+                "llm_verdict": llm_verdict,
+                "llm_signals": llm_signals,
+                "candidate_title": candidate_title,
+                "niche": clip_niche,
+                "hook_overlay_meta": subtitle_hook_meta,
+                "hook_overlay_meta_pending": subtitle_hook_meta_pending,
+                "hook_overlay_meta_status": subtitle_hook_meta_status,
+            }
+
+            try:
+                idx_int = int(idx) if idx is not None else None
+            except Exception:
+                idx_int = None
+            if idx_int is not None and idx_int in pack_by_no:
+                c = pack_by_no[idx_int]
+                pre = (c.get("pre_context") or "").strip()
+                post = (c.get("post_context") or "").strip()
+                out_clip["pre_context"] = (pre[:MAX_CONTEXT_CHARS] if pre else None)
+                out_clip["post_context"] = (post[:MAX_CONTEXT_CHARS] if post else None)
+
+            response_clips.append(out_clip)
+
+        return jsonify({"job_id": job_id, "clips": response_clips, "gated_out": gated_out})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/v1/jobs/<job_id>/approval', methods=['POST'])
+def api_submit_approval(job_id):
+    """[OpenClaw] Submit KEEP/DELETE decisions and resume job."""
+    data = request.get_json(silent=True)
+
+    approved_clips = None
+    if isinstance(data, dict) and 'approved_clips' in data:
+        approved_clips = data.get('approved_clips')
+    else:
+        # Support form-encoded submissions to make shell/curl simpler:
+        # - approved_clips=1,3,5
+        # - approved_clips_json=[1,3]
+        raw = request.values.get('approved_clips')
+        raw_json = request.values.get('approved_clips_json')
+        if raw_json:
+            try:
+                approved_clips = json.loads(raw_json)
+            except Exception:
+                approved_clips = None
+        elif raw:
+            try:
+                approved_clips = [int(x.strip()) for x in str(raw).split(',') if x.strip()]
+            except Exception:
+                approved_clips = None
+
+    if approved_clips is None:
+        return jsonify({"error": "Missing approved_clips. Provide JSON {approved_clips:[...]} or form approved_clips=1,3"}), 400
+
+    # Normalize to list[int]
+    try:
+        approved_clips = [int(x) for x in approved_clips]
+    except Exception:
+        return jsonify({"error": "approved_clips must be a list of integers"}), 400
+    
+    job_dir = JOBS_DIR / job_id
+    state_file = job_dir / "state.json"
+    if not state_file.exists():
+        return jsonify({"error": "Job state not found"}), 404
+        
+    try:
+        from modules.utils import StateManager
+        state_mgr = StateManager(job_dir)
+        state = state_mgr.load()
+
+        approval_stage = state.get('stages', {}).get('APPROVAL', {})
+        if approval_stage.get('status') not in ('WAITING', 'APPROVED'):
+            return jsonify({"error": "Job is not waiting for approval"}), 400
+
+        # Preserve the clip list written by runner.py in APPROVAL.WAITING (or existing APPROVED), and attach selection.
+        existing_result = approval_stage.get('result', {}) or {}
+        approval_data = dict(existing_result)
+        approval_data.update({
+            "manual_approval": True,
+            "approved_at": time.time(),
+            "approved_list": approved_clips,
+            # Keep a copy for client visibility
+            "approved_clips": approved_clips,
+            "approver": "OpenClaw REST API",
+        })
+        state_mgr.update_stage("APPROVAL", "APPROVED", approval_data)
+
+        # Resume upload step in a background Python process.
+        # We intentionally call upload_approved_clips() directly so we do not require the original URL.
+        import subprocess
+        cmd = [
+            sys.executable,
+            "-c",
+            (
+                "from runner import load_config, upload_approved_clips; "
+                "cfg=load_config(); "
+                f"upload_approved_clips('{job_id}', cfg)"
+            ),
+        ]
+        subprocess.Popen(cmd, cwd=str(root_dir))
+
+        return jsonify({
+            "success": True,
+            "message": f"Approval saved for {len(approved_clips)} clips. Resuming upload for Job {job_id} in background..."
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/v1/jobs/<job_id>/clarity_report', methods=['GET'])
+def api_get_clarity_report(job_id):
+    """[OpenClaw] Get (or generate) clarity_report.json for a job.
+
+    Uses BMAD's Gemini-based evaluator (bmad_mcp.tools.evaluation).
+    """
+    job_dir = JOBS_DIR / job_id
+    if not job_dir.exists():
+        return jsonify({"error": "Job not found"}), 404
+
+    report_path = job_dir / "clarity_report.json"
+    if report_path.exists():
+        try:
+            return jsonify(json.loads(report_path.read_text(encoding='utf-8')))
+        except Exception as e:
+            return jsonify({"error": f"Failed to read clarity_report.json: {e}"}), 500
+
+    # If report is not present, generate asynchronously to avoid blocking HTTP clients.
+    lock_path = job_dir / "clarity_report.lock"
+    pid_path = job_dir / "clarity_report.pid"
+
+    try:
+        if not lock_path.exists():
+            lock_path.write_text(str(time.time()), encoding='utf-8')
+            try:
+                import subprocess
+                cmd = [
+                    sys.executable,
+                    "-c",
+                    (
+                        "from bmad_mcp.tools.evaluation import bmad_evaluate_clarity; "
+                        f"bmad_evaluate_clarity('{job_id}')"
+                    ),
+                ]
+                p = subprocess.Popen(cmd, cwd=str(root_dir))
+                pid_path.write_text(str(p.pid), encoding='utf-8')
+            except Exception:
+                # Cleanup lock if spawn failed
+                try:
+                    lock_path.unlink()
+                except Exception:
+                    pass
+                raise
+
+        return jsonify({
+            "job_id": job_id,
+            "status": "running",
+            "message": "clarity_report generation started; retry this endpoint shortly",
+        }), 202
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/v1/jobs/<job_id>/uploads', methods=['GET'])
+def api_get_job_uploads(job_id):
+    """[OpenClaw] List uploaded Shorts URLs for a job."""
+    try:
+        from bmad_mcp import db as mcp_db
+        uploads = mcp_db.list_uploads_for_job(job_id)
+        for u in uploads:
+            vid = u.get('youtube_video_id')
+            if vid:
+                u['url'] = f"https://youtube.com/shorts/{vid}"
+        return jsonify({"job_id": job_id, "uploads": uploads})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# ---- Compatibility aliases (non-versioned paths) ----
+# Some clients/environments may have routing constraints; provide stable /api/* aliases.
+
+@app.route('/api/jobs/<job_id>/clips/pending', methods=['GET'])
+def api_get_pending_clips_alias(job_id):
+    return api_get_pending_clips(job_id)
+
+
+@app.route('/api/jobs/<job_id>/clarity_report', methods=['GET'])
+def api_get_clarity_report_alias(job_id):
+    return api_get_clarity_report(job_id)
+
+
+@app.route('/api/jobs/<job_id>/uploads', methods=['GET'])
+def api_get_job_uploads_alias(job_id):
+    return api_get_job_uploads(job_id)
+
+
+@app.route('/api/jobs/<job_id>/approval', methods=['POST'])
+def api_submit_approval_alias(job_id):
+    return api_submit_approval(job_id)
+
 
 @app.route('/hello_debug')
 def hello_debug():
@@ -255,12 +659,29 @@ def hello_debug():
 def index():
     """Serve the React dashboard."""
     try:
-        return app.send_static_file('index.html')
+        return send_from_directory(static_folder, 'index.html')
     except Exception as e:
         app.logger.error(f"Failed to serve index.html: {e}")
         return f"Internal Server Error: {e}", 500
 
-def run_wrapper(url_arg=None, provider_arg=None, profile_arg=None, skip_subs_arg=False, preset_job_id=None, telegram_chat_id=None):
+
+@app.route('/<path:filename>')
+def serve_spa_assets(filename):
+    """Serve SPA static files without shadowing API routes."""
+    # Never attempt to serve API paths as files
+    if filename.startswith('api/'):
+        return jsonify({'error': 'Not found'}), 404
+
+    # Serve actual asset if present, otherwise fall back to SPA entry
+    try:
+        target = static_folder / filename
+        if target.exists() and target.is_file():
+            return send_from_directory(static_folder, filename)
+        return send_from_directory(static_folder, 'index.html')
+    except Exception:
+        return jsonify({'error': 'Not found'}), 404
+
+def run_wrapper(url_arg=None, provider_arg=None, profile_arg=None, skip_subs_arg=False, niche_arg="auto", preset_job_id=None, telegram_chat_id=None):
     """
     Wrapper to run job in thread.
     Arguments allow calling from Route (using request context vars if needed) OR from Bot (explicit args).
@@ -281,16 +702,24 @@ def run_wrapper(url_arg=None, provider_arg=None, profile_arg=None, skip_subs_arg
         import os
         pass
         
-        # Callback to update UI
         def ui_callback(stage, percent):
             # Update local state so /api/status works
             if real_job_id not in active_jobs:
                 active_jobs[real_job_id] = {'job_id': real_job_id, 'url': url, 'started_at': time.time()}
+            
+            # Identify if V2 is enabled from config (lazy check since job_config is defined later)
+            v2_enabled = False
+            try:
+                base_info = load_config()
+                v2_enabled = base_info.get('smart_v2', {}).get('enabled', False)
+            except:
+                pass
                 
             active_jobs[real_job_id].update({
                 'stage': stage,
                 'progress': percent,
-                'status': 'RUNNING'
+                'status': 'RUNNING',
+                'is_v2': v2_enabled
             })
             
             # Broadcast to clients
@@ -336,7 +765,7 @@ def run_wrapper(url_arg=None, provider_arg=None, profile_arg=None, skip_subs_arg
         if bot_manager:
             job_config['bot_manager'] = bot_manager
             
-        success = run_job(url, real_job_id, job_config, status_callback=ui_callback, log_callback=log_callback)
+        success = run_job(url, real_job_id, job_config, status_callback=ui_callback, log_callback=log_callback, niche=niche_arg)
         
         if success == "WAITING_APPROVAL":
              print(f"⏸️ Job {real_job_id} paused for approval.")
@@ -439,27 +868,95 @@ def submit_job():
            
         data = request.json if request.is_json else request.form
         url = data.get('url')
-        provider = data.get('provider', 'groq')
+        provider = data.get('provider', 'gemini_cli')
         profile = data.get('youtube_profile')
         skip_subs = data.get('skip_subs', False)
+        niche = data.get('niche', 'auto')
+
+        # Optional: minimum source duration gate (seconds)
+        min_duration_sec = data.get('min_duration_sec')
+        try:
+            min_duration_sec = int(min_duration_sec) if min_duration_sec not in (None, "") else None
+        except Exception:
+            min_duration_sec = None
         
         if not url:
             return "URL required", 400
+
+        cfg = load_config()
+        allowed_channel_ids = (((cfg.get('settings') or {}).get('source') or {}).get('allowed_channel_ids') or [])
+        try:
+            allowed_channel_ids = [str(x).strip() for x in allowed_channel_ids if str(x).strip()]
+        except Exception:
+            allowed_channel_ids = []
+
+        if min_duration_sec is not None and min_duration_sec > 0 or allowed_channel_ids:
+            # Probe duration quickly via yt-dlp metadata (no download).
+            try:
+                p = subprocess.run(
+                    [
+                        'yt-dlp',
+                        '--skip-download',
+                        '--no-warnings',
+                        '--dump-single-json',
+                        str(url),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                if p.returncode != 0:
+                    return jsonify({'error': 'duration_probe_failed', 'detail': (p.stderr or p.stdout or '').strip()}), 400
+
+                raw = (p.stdout or '').strip()
+                meta = None
+                for line in raw.splitlines()[::-1]:
+                    line = line.strip()
+                    if line.startswith('{') and line.endswith('}'):
+                        meta = json.loads(line)
+                        break
+                if meta is None:
+                    meta = json.loads(raw)
+
+                dur = meta.get('duration')
+                if dur is None:
+                    return jsonify({'error': 'duration_unknown'}), 400
+                if min_duration_sec is not None and int(min_duration_sec) > 0 and int(dur) < int(min_duration_sec):
+                    return jsonify({
+                        'error': 'duration_too_short',
+                        'duration_sec': int(dur),
+                        'min_duration_sec': int(min_duration_sec),
+                        'title': meta.get('title'),
+                    }), 400
+
+                if allowed_channel_ids:
+                    ch = str(meta.get('channel_id') or '').strip()
+                    if not ch:
+                        return jsonify({'error': 'channel_unknown', 'title': meta.get('title')}), 400
+                    if ch not in allowed_channel_ids:
+                        return jsonify({'error': 'channel_not_allowed', 'channel_id': ch, 'title': meta.get('title')}), 400
+            except FileNotFoundError:
+                return jsonify({'error': 'yt_dlp_not_found'}), 500
+            except Exception as e:
+                return jsonify({'error': 'duration_probe_exception', 'detail': str(e)}), 400
         
         options = {
-            "provider": provider, 
+            "provider": provider,
             "source": "web_ui",
-            "youtube_profile": profile,
-            "skip_subs": skip_subs
+            "skip_subs": skip_subs,
+            "niche": niche,
         }
+        profile_str = str(profile).strip() if profile is not None else ""
+        if profile_str and profile_str.lower() not in ("none", "null"):
+            options["youtube_profile"] = profile_str
 
         # Add to queue/store and get consistent Job ID
         # Pass options so they are saved
         job_record = job_store.create_job(url, url, options=options)
         real_job_id = job_record['id']
-        
-        # Start Thread with explicit args
-        threading.Thread(target=run_wrapper, args=(url, provider, profile, skip_subs, real_job_id, None), daemon=True).start()
+        # The job is now queued. 'runner.py' (the independent worker) will pick it up.
+        # Removed threading.Thread(target=run_wrapper...) to prevent Flask server from crashing
+        # under heavy ML load and to enforce the V3.2 IPC model.
         
         return jsonify({'job_id': real_job_id, 'status': 'submitted'})
         
@@ -470,6 +967,16 @@ def submit_job():
 @app.route('/api/status')
 def get_status():
     """Get current status including queue, running job, and history."""
+
+    compact = str(request.args.get('compact', '')).lower() in ('1', 'true', 'yes')
+    try:
+        pending_limit = int(request.args.get('pending_limit') or 0)
+    except Exception:
+        pending_limit = 0
+    try:
+        queue_limit = int(request.args.get('queue_limit') or 0)
+    except Exception:
+        queue_limit = 0
     
     # 1. Parse Queue
     raw_queue = job_store.list_jobs()
@@ -485,7 +992,13 @@ def get_status():
                 opts = json.loads(parts[1].strip())
             except json.JSONDecodeError:
                 pass
-        queue_data.append({"url": url, "options": opts})
+        if compact:
+            queue_data.append({"url": url})
+        else:
+            queue_data.append({"url": url, "options": opts})
+
+    if queue_limit and queue_limit > 0:
+        queue_data = queue_data[-queue_limit:]
     
     # 2. Get Running Jobs
     running = list(active_jobs.values())
@@ -502,24 +1015,122 @@ def get_status():
                         try:
                             state = json.loads(state_file.read_text("utf-8"))
                             if state.get("stages", {}).get("APPROVAL", {}).get("status") == "WAITING":
-                                pending.append({
-                                    "job_id": job_dir.name,
-                                    "status": "WAITING_APPROVAL",
-                                    "stages": state.get("stages", {})
-                                })
+                                if compact:
+                                    pending.append({
+                                        "job_id": job_dir.name,
+                                        "status": "WAITING_APPROVAL",
+                                    })
+                                else:
+                                    pending.append({
+                                        "job_id": job_dir.name,
+                                        "status": "WAITING_APPROVAL",
+                                        "stages": state.get("stages", {})
+                                    })
                         except:
                             pass
     except Exception as e:
         print(f"Error scanning pending jobs: {e}")
 
     # 4. Get History
-    history = load_history()
+    history = []
+    if not compact:
+        history = load_history()
+
+    if pending_limit and pending_limit > 0:
+        pending = pending[:pending_limit]
     
     return jsonify({
         "running": running,
         "pending": pending,
         "queue": queue_data,
         "history": history
+    })
+
+
+@app.route('/api/status_compact')
+def get_status_compact():
+    """Lightweight status endpoint for automation.
+
+    Returns only small, stable shapes to reduce token usage when polled frequently.
+    """
+    DEFAULT_PENDING_LIMIT = 50
+    DEFAULT_QUEUE_LIMIT = 50
+    try:
+        pending_limit = int(request.args.get('pending_limit') or 0)
+    except Exception:
+        pending_limit = 0
+    try:
+        queue_limit = int(request.args.get('queue_limit') or 0)
+    except Exception:
+        queue_limit = 0
+
+    # Treat 0 / missing as default (never unlimited)
+    if pending_limit <= 0:
+        pending_limit = DEFAULT_PENDING_LIMIT
+    if queue_limit <= 0:
+        queue_limit = DEFAULT_QUEUE_LIMIT
+    if pending_limit > 500:
+        pending_limit = 500
+    if queue_limit > 500:
+        queue_limit = 500
+
+    # 1) Queue (read QUEUE_FILE directly so tests/monkeypatching work)
+    from collections import deque
+    q = deque(maxlen=queue_limit)
+    try:
+        if QUEUE_FILE.exists():
+            with open(QUEUE_FILE, 'r', encoding='utf-8') as f:
+                for line in f:
+                    s = line.strip()
+                    if not s or s.startswith('#'):
+                        continue
+                    url = s.split('#', 1)[0].strip()
+                    if url:
+                        q.append({'url': url})
+    except Exception:
+        # Keep shape stable; best-effort behavior.
+        q = deque(maxlen=queue_limit)
+
+    queue_data = list(q)
+
+    # 2) Pending approvals
+    pending = []
+    try:
+        if JOBS_DIR.exists():
+            # Deterministic order for stable slicing
+            for job_dir in sorted(JOBS_DIR.iterdir(), key=lambda p: p.name):
+                if not job_dir.is_dir():
+                    continue
+                state_file = job_dir / 'state.json'
+                if not state_file.exists():
+                    continue
+                try:
+                    state = json.loads(state_file.read_text(encoding='utf-8'))
+                except Exception:
+                    continue
+                if state.get('stages', {}).get('APPROVAL', {}).get('status') == 'WAITING':
+                    pending.append({'job_id': job_dir.name, 'status': 'WAITING_APPROVAL'})
+                    if len(pending) >= pending_limit:
+                        break
+    except Exception:
+        pending = []
+
+    # pending already capped; keep as-is
+
+    running_states = {"RUNNING", "STARTED", "INITIALIZING", "WAITING_APPROVAL", "CANCELLING"}
+    running_count = 0
+    try:
+        for _job in active_jobs.values():
+            st = str((_job or {}).get('status') or '').strip().upper()
+            if st in running_states:
+                running_count += 1
+    except Exception:
+        running_count = 0
+
+    return jsonify({
+        'pending': pending,
+        'queue': queue_data,
+        'running_count': int(running_count),
     })
 
 
@@ -770,10 +1381,54 @@ def get_job_file(job_id, filename):
 @app.route('/api/history')
 def get_history():
     """Get job history."""
-    history = load_history()
+    compact = str(request.args.get('compact', '')).lower() in ('1', 'true', 'yes')
+    try:
+        limit = int(request.args.get('limit') or 20)
+    except Exception:
+        limit = 20
+    if limit < 1:
+        limit = 20
+    if limit > 200:
+        limit = 200
+
+    history = load_history(limit=limit)
+    if compact:
+        # Only return fields needed for dedupe
+        compact_items = []
+        for h in history:
+            if not isinstance(h, dict):
+                continue
+            compact_items.append({
+                'job_id': h.get('job_id'),
+                'url': h.get('url'),
+                'status': h.get('status'),
+                'timestamp': h.get('timestamp'),
+            })
+        history = compact_items
+
     return jsonify({"history": history})
 
-def load_history():
+
+@app.route('/api/history_compact')
+def get_history_compact():
+    """Return recently processed source URLs for dedupe."""
+    try:
+        limit = int(request.args.get('limit') or 200)
+    except Exception:
+        limit = 200
+    if limit < 1:
+        limit = 1
+    if limit > 1000:
+        limit = 1000
+
+    urls = []
+    for h in load_history(limit=limit):
+        if isinstance(h, dict) and h.get('url'):
+            urls.append(h.get('url'))
+
+    return jsonify({'urls': urls})
+
+def load_history(limit: int = 20):
     """Load history from file."""
     if not HISTORY_FILE.exists():
         return []
@@ -790,9 +1445,9 @@ def load_history():
             except json.JSONDecodeError:
                 continue
         
-        # Return most recent first, limit to 20
+        # Return most recent first
         history.reverse()
-        return history[:20]
+        return history[:limit]
     except Exception:
         return []
 
@@ -1108,23 +1763,39 @@ def delete_profile():
         
         if 'youtube' in current_config and 'profiles' in current_config['youtube']:
             if profile_name in current_config['youtube']['profiles']:
-                # Get file path
-                rel_path = current_config['youtube']['profiles'][profile_name]
-                full_path = root_dir / rel_path
+                # Get profile data (could be dict or string)
+                profile_data = current_config['youtube']['profiles'][profile_name]
+                
+                # Collect file paths to delete
+                files_to_delete = []
+                if isinstance(profile_data, dict):
+                    if 'token' in profile_data:
+                        files_to_delete.append(root_dir / profile_data['token'])
+                    if 'secret' in profile_data:
+                        files_to_delete.append(root_dir / profile_data['secret'])
+                elif isinstance(profile_data, str):
+                    files_to_delete.append(root_dir / profile_data)
                 
                 # Remove from config
                 del current_config['youtube']['profiles'][profile_name]
+                
+                # If deleted profile was active, reset to first remaining or "default"
+                if current_config['youtube'].get('active_profile') == profile_name:
+                    remaining = list(current_config['youtube'].get('profiles', {}).keys())
+                    current_config['youtube']['active_profile'] = remaining[0] if remaining else 'default'
                 
                 # Save config
                 with open(CONFIG_PATH, 'w', encoding='utf-8') as f:
                     yaml.dump(current_config, f, default_flow_style=False, sort_keys=False)
                 
-                # Delete file
-                if full_path.exists():
-                    try:
-                        full_path.unlink()
-                    except Exception as e:
-                        print(f"Warning: Could not delete file {full_path}: {e}")
+                # Delete credential files
+                for full_path in files_to_delete:
+                    if full_path.exists():
+                        try:
+                            full_path.unlink()
+                            print(f"Deleted: {full_path}")
+                        except Exception as e:
+                            print(f"Warning: Could not delete file {full_path}: {e}")
                         
                 return jsonify({'success': True})
         
@@ -1147,6 +1818,140 @@ def open_browser(port):
     """Open browser after short delay."""
     time.sleep(1.5)
     webbrowser.open(f'http://localhost:{port}')
+
+def poll_active_jobs():
+    """
+    Background thread to poll job states from disk.
+    This bridges the gap between the independent runner daemon and the dashboard.
+    """
+    while True:
+        try:
+            # list all job directories
+            if not JOBS_DIR.exists():
+                time.sleep(2)
+                continue
+                
+            for job_dir in JOBS_DIR.iterdir():
+                if not job_dir.is_dir() or not job_dir.name.startswith("job_"):
+                    continue
+                
+                job_id = job_dir.name
+                state_file = job_dir / "state.json"
+                
+                # Skip if no state file
+                if not state_file.exists():
+                    continue
+
+                # Read state safely
+                try:
+                    state = json.loads(state_file.read_text(encoding='utf-8'))
+                except:
+                    continue
+                    
+                status = state.get("status", "PENDING")
+                stages = state.get("stages", {})
+                
+                # Check for ZOMBIE/STALE jobs
+                # If status is RUNNING but state file hasn't been updated in 2 hours, mark as FAILED
+                try:
+                    last_update = state_file.stat().st_mtime
+                    if status not in ["COMPLETED", "FAILED", "CANCELLED"] and (time.time() - last_update > 7200):
+                        print(f"💀 Found ZOMBIE Job {job_id}. Marking as FAILED.")
+                        state['status'] = "FAILED"
+                        state['error'] = "Job expired (Zombie/Stale) - Server Restarted?"
+                        status = "FAILED"
+                        with open(state_file, 'w', encoding='utf-8') as f:
+                            json.dump(state, f)
+                except Exception as e:
+                    print(f"Error checking zombie state: {e}")
+
+                # Determine progress/stage
+                current_stage = "INITIALIZING"
+                progress = 0
+                
+                # Rough progress mapping
+                if status == "COMPLETED":
+                    progress = 100
+                    current_stage = "DONE"
+                elif status == "FAILED":
+                    progress = 0
+                    current_stage = "FAILED"
+                else:
+                    # Map stages to progress
+                    if "render" in stages or stages.get("RENDER", {}).get("status") == "DONE":
+                        progress = 90
+                        current_stage = "Rendering"
+                    elif "subtitle" in stages or stages.get("SUBTITLE", {}).get("status") == "DONE":
+                        progress = 80
+                        current_stage = "Generating Subtitles"
+                    elif "transcribe" in stages or stages.get("TRANSCRIBE", {}).get("status") == "DONE":
+                        progress = 60
+                        current_stage = "Transcribing"
+                    elif "download" in stages or stages.get("DOWNLOAD", {}).get("status") == "DONE":
+                        progress = 20
+                        current_stage = "Processing Video"
+                    else:
+                        progress = 5
+                        current_stage = "Starting"
+
+                # Update Active Jobs Memory
+                # This ensures new jobs from daemon appear
+                if job_id not in active_jobs:
+                    active_jobs[job_id] = {
+                        'job_id': job_id,
+                        'url': 'Loading...', # Will needed to read from args/config if possible
+                        'started_at': time.time()
+                    }
+                
+                # Only emit if changed? For now emit periodically is safer for sync
+                # But to save bandwidth, maybe checks?
+                # Let's just emit 'worker_state' and let frontend handle dedup
+                
+                # Check if we need to emit
+                last_known = active_jobs[job_id]
+                if last_known.get('status') != status or last_known.get('stage') != current_stage:
+                     socketio.emit('worker_state', {
+                        'job_id': job_id,
+                        'status': status,
+                        'stage': current_stage,
+                        'progress': progress
+                     })
+                     
+                     socketio.emit('job_progress', {
+                        'job_id': job_id,
+                        'progress': progress,
+                        'stage': current_stage
+                     })
+                     
+                     # Update memory
+                     if status in ['FAILED', 'COMPLETED', 'CANCELLED', 'TIMEOUT']:
+                         active_jobs.pop(job_id, None)
+                     else:
+                         active_jobs[job_id].update({
+                            'status': status,
+                            'stage': current_stage,
+                            'progress': progress
+                         })
+
+        except Exception as e:
+            print(f"Polling Error: {e}")
+            
+        time.sleep(2)
+
+
+def supervise_youtube_autotrigger(config):
+    auto_cfg = ((config.get('settings') or {}).get('youtube_autotrigger') or {}) if isinstance(config, dict) else {}
+    if not bool(auto_cfg.get('auto_start_on_dashboard', True)):
+        return
+    interval_sec = max(30, int(auto_cfg.get('supervisor_interval_sec') or 60))
+    initial_delay_sec = max(5, int(auto_cfg.get('supervisor_initial_delay_sec') or 90))
+    time.sleep(initial_delay_sec)
+    while True:
+        try:
+            ensure_autotrigger_running(root_dir)
+        except Exception as e:
+            print(f"[youtube-autotrigger-supervisor] {e}")
+        time.sleep(interval_sec)
 
 # ============ Main ============
 if __name__ == '__main__':
@@ -1193,5 +1998,9 @@ if __name__ == '__main__':
     
     # Auto-open browser
     threading.Thread(target=open_browser, args=(port,), daemon=True).start()
+    
+    # Start Polling Thread
+    threading.Thread(target=poll_active_jobs, daemon=True).start()
+    threading.Thread(target=supervise_youtube_autotrigger, args=(config,), daemon=True).start()
     
     socketio.run(app, host='0.0.0.0', port=port, debug=False, allow_unsafe_werkzeug=True)

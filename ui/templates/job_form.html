@@ -4,205 +4,1055 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BMAD v3.1 - Job Submission</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>BMAD v3.1 - Clip Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a24;
+            --bg-hover: #22222e;
+            --border: #2a2a3a;
+            --text-primary: #f0f0f5;
+            --text-secondary: #8888a0;
+            --text-muted: #555566;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --gradient-start: #6366f1;
+            --gradient-end: #a855f7;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
-            background-color: #1a1a1a;
-            color: #e0e0e0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
         }
 
+        /* Layout */
+        .app {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 260px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .logo-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 32px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 4px;
+        }
+
+        .nav-item:hover,
+        .nav-item.active {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .nav-item.active {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.1));
+            border: 1px solid var(--accent);
+        }
+
+        .connection-status {
+            margin-top: auto;
+            padding: 12px 16px;
+            border-radius: 8px;
+            background: var(--bg-card);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--error);
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        /* Main Content */
+        .main {
+            flex: 1;
+            padding: 32px;
+            overflow-y: auto;
+            background: var(--bg-primary);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 24px;
+        }
+
+        .stat-box {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Cards */
         .card {
-            background-color: #2d2d2d;
-            border-color: #404040;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
         }
 
-        .form-control,
-        .form-select {
-            background-color: #333;
-            color: #fff;
-            border-color: #555;
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
         }
 
-        .form-control:focus {
-            background-color: #404040;
-            color: #fff;
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
 
-        .btn-primary {
-            background-color: #0d6efd;
+        .card-title .icon {
+            width: 20px;
+            height: 20px;
+            opacity: 0.7;
+        }
+
+        /* Submit Form */
+        .submit-card {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(168, 85, 247, 0.05));
+            border: 1px solid var(--accent);
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .input-group {
+            flex: 1;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 14px 18px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .btn {
+            padding: 14px 28px;
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        /* Active Job */
+        .active-job-card {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .active-job-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+
+            0%,
+            100% {
+                opacity: 0.5;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        .job-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+        }
+
+        .job-url {
+            font-size: 14px;
+            color: var(--text-secondary);
+            word-break: break-all;
+            max-width: 70%;
+        }
+
+        .job-id {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-family: monospace;
+        }
+
+        .badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-running {
+            background: rgba(99, 102, 241, 0.2);
+            color: var(--accent);
+            animation: pulse 2s infinite;
+        }
+
+        .badge-success {
+            background: rgba(34, 197, 94, 0.2);
+            color: var(--success);
+        }
+
+        .badge-error {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--error);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        /* Progress Bar */
+        .progress-section {
+            margin-bottom: 20px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .progress-stage {
+            color: var(--text-secondary);
+        }
+
+        .progress-percent {
+            font-family: monospace;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--bg-secondary);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        /* Terminal Logs */
+        .terminal {
+            background: #0d0d12;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .terminal-header {
+            padding: 10px 16px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .terminal-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .terminal-dot.red {
+            background: #ff5f56;
+        }
+
+        .terminal-dot.yellow {
+            background: #ffbd2e;
+        }
+
+        .terminal-dot.green {
+            background: #27c93f;
+        }
+
+        .terminal-title {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-left: 8px;
+        }
+
+        .terminal-body {
+            padding: 16px;
+            height: 280px;
+            overflow-y: auto;
+            font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+            font-size: 12px;
+            line-height: 1.8;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 8px;
+        }
+
+        .log-time {
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .log-message {
+            color: #4ade80;
+        }
+
+        .log-message.error {
+            color: var(--error);
+        }
+
+        .log-message.warning {
+            color: var(--warning);
+        }
+
+        .log-empty {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* Queue & History Grid */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .queue-item {
+            padding: 14px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .queue-url {
+            font-size: 13px;
+            color: var(--text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 280px;
+        }
+
+        .queue-provider {
+            font-size: 11px;
+            color: var(--text-muted);
+            background: var(--bg-hover);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        /* No Active Job State */
+        .no-job {
+            text-align: center;
+            padding: 60px 40px;
+        }
+
+        .no-job-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 20px;
+            opacity: 0.3;
+        }
+
+        .no-job h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+        }
+
+        .no-job p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                display: none;
+            }
+
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+
+            .form-row {
+                flex-direction: column;
+            }
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 1000;
+        }
+
+        .toast {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 0.3s ease;
+            max-width: 360px;
+        }
+
+        .toast.success {
+            border-color: var(--success);
+        }
+
+        .toast.error {
+            border-color: var(--error);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
         }
     </style>
 </head>
 
 <body>
-    <div class="container mt-5">
-        <div class="row justify-content-center">
-            <div class="col-md-8">
-                <div class="card shadow">
-                    <div class="card-header bg-dark text-white">
-                        <h4>🚀 BMAD Job Submission</h4>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">BMAD</div>
+            <div class="logo-subtitle">Viral Clip Engine v3.1</div>
+
+            <div class="nav-item active">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+                Dashboard
+            </div>
+            <div class="nav-item">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                </svg>
+                Queue <span id="queueBadge"
+                    style="margin-left:auto; background:var(--bg-hover); padding:2px 8px; border-radius:10px; font-size:11px;">0</span>
+            </div>
+            <div class="nav-item">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                History
+            </div>
+
+            <div class="connection-status">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+            <header class="header">
+                <h1>🎬 Dashboard</h1>
+                <div class="header-stats">
+                    <div class="stat-box">
+                        <div class="stat-value" id="totalJobs">0</div>
+                        <div class="stat-label">Today</div>
                     </div>
-                    <div class="card-body">
-                        <form id="jobForm" action="/submit" method="POST">
-                            <div class="mb-3">
-                                <label for="url" class="form-label">Video URL</label>
-                                <input type="text" class="form-control" id="url" name="url"
-                                    placeholder="https://youtube.com/..." required>
-                            </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="successRate">-</div>
+                        <div class="stat-label">Success</div>
+                    </div>
+                </div>
+            </header>
 
-                            <div class="mb-3">
-                                <label for="provider" class="form-label">LLM Provider</label>
-                                <select class="form-select" id="provider" name="provider">
-                                    <option value="groq" selected>Groq (Llama 3.3)</option>
-                                    <option value="gemini">Gemini (Flash 2.0)</option>
-                                    <option value="local">Local (Rule-based)</option>
-                                </select>
-                            </div>
+            <!-- Submit Form -->
+            <div class="card submit-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        New Job
+                    </div>
+                </div>
+                <form id="jobForm" class="form-row">
+                    <div class="input-group">
+                        <input type="text" id="urlInput" name="url" placeholder="Paste YouTube URL here..." required>
+                    </div>
+                    <select id="providerSelect" name="provider" style="width: 160px;">
+                        <option value="groq">Groq (Llama 3)</option>
 
-                            <button type="submit" class="btn btn-primary w-100">Submit Job</button>
-                        </form>
+                        <option value="local">Local (Free)</option>
+                    </select>
+                    <button type="submit" class="btn">🚀 Submit</button>
+                </form>
+            </div>
+
+            <!-- Active Job -->
+            <div class="card active-job-card" id="activeJobCard" style="display: none;">
+                <div class="card-header">
+                    <div class="card-title">
+                        <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Active Job
+                    </div>
+                    <span class="badge badge-running" id="jobBadge">RUNNING</span>
+                </div>
+
+                <div class="job-info">
+                    <div>
+                        <div class="job-url" id="jobUrl">Loading...</div>
+                        <div class="job-id" id="jobId">ID: -</div>
                     </div>
                 </div>
 
-                <div class="mt-4" id="statusMessage"></div>
-
-                <!-- Dashboard Section -->
-                <div class="card mt-4 shadow">
-                    <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
-                        <span>📊 Live Dashboard</span>
-                        <span class="badge bg-light text-dark" id="queueCount">Queue: 0</span>
+                <div class="progress-section">
+                    <div class="progress-header">
+                        <span class="progress-stage" id="jobStage">Initializing...</span>
+                        <span class="progress-percent" id="jobPercent">0%</span>
                     </div>
-                    <h6 class="text-success">Current Activity (Running)</h6>
-                    <div class="table-responsive mb-3">
-                        <table class="table table-dark table-striped table-sm">
-                            <thead>
-                                <tr>
-                                    <th>Job ID</th>
-                                    <th>Status</th>
-                                    <th>Progress</th>
-                                    <th>URL</th>
-                                </tr>
-                            </thead>
-                            <tbody id="runningTable">
-                                <tr>
-                                    <td colspan="3" class="text-center text-muted">No active jobs</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
                     </div>
+                </div>
 
-                    <h6 class="text-info">Processing Queue</h6>
-                    <div class="table-responsive mb-3">
-                        <table class="table table-dark table-striped table-sm">
-                            <thead>
-                                <tr>
-                                    <th>URL</th>
-                                    <th>Provider</th>
-                                </tr>
-                            </thead>
-                            <tbody id="queueTable">
-                                <tr>
-                                    <td colspan="2" class="text-center text-muted">Empty</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                <div class="terminal">
+                    <div class="terminal-header">
+                        <span class="terminal-dot red"></span>
+                        <span class="terminal-dot yellow"></span>
+                        <span class="terminal-dot green"></span>
+                        <span class="terminal-title">Live Logs</span>
                     </div>
-
-                    <h6 class="text-success">Recent History</h6>
-                    <div class="table-responsive">
-                        <table class="table table-dark table-hover table-sm">
-                            <thead>
-                                <tr>
-                                    <th>Time</th>
-                                    <th>Status</th>
-                                    <th>URL</th>
-                                </tr>
-                            </thead>
-                            <tbody id="historyTable">
-                                <tr>
-                                    <td colspan="3" class="text-center text-muted">No history</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div class="terminal-body" id="logContainer">
+                        <div class="log-empty">Waiting for logs...</div>
                     </div>
                 </div>
             </div>
 
-        </div>
-    </div>
+            <!-- No Active Job State -->
+            <div class="card" id="noJobCard">
+                <div class="no-job">
+                    <svg class="no-job-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <h3>No Active Job</h3>
+                    <p>Submit a YouTube URL above to start processing</p>
+                </div>
+            </div>
+
+            <!-- Queue & History -->
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                            </svg>
+                            Queue
+                        </div>
+                    </div>
+                    <div id="queueList">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <div>Queue is empty</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                            Recent History
+                        </div>
+                    </div>
+                    <div id="historyList">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📋</div>
+                            <div>No history yet</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
     </div>
 
-    <!-- Polling Script -->
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Socket.IO -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
     <script>
-        async function updateDashboard() {
-            try {
-                const response = await fetch('/api/status');
-                const data = await response.json();
+        // ============ State ============
+        let activeJob = null;
+        let logs = [];
+        const MAX_LOGS = 100;
 
-                // Update Queue Count
-                document.getElementById('queueCount').textContent = `Queue: ${data.queue_count}`;
+        // ============ Socket.IO ============
+        const socket = io({
+            transports: ['websocket', 'polling'],
+            reconnectionDelay: 1000,
+            reconnectionAttempts: 10
+        });
 
-                // Update Running Table
-                const runningBody = document.getElementById('runningTable');
-                if (data.running && data.running.length > 0) {
-                    runningBody.innerHTML = data.running.map(item => `
-                        <tr>
-                            <td><small>${item.job_id}</small></td>
-                            <td><span class="badge bg-warning text-dark">RUNNING</span></td>
-                            <td class="text-info text-truncate" style="max-width: 300px;" title="${item.progress || ''}">
-                                <small>${item.progress || 'Processing...'}</small>
-                            </td>
-                            <td class="text-truncate" style="max-width: 200px;">
-                                <small>${item.url}</small>
-                            </td>
-                        </tr>
-                    `).join('');
-                } else {
-                    runningBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No active jobs</td></tr>';
-                }
+        socket.on('connect', () => {
+            updateConnectionStatus(true);
+            showToast('Connected to server', 'success');
+        });
 
-                // Update Queue Table
-                const queueBody = document.getElementById('queueTable');
-                if (data.queue.length === 0) {
-                    queueBody.innerHTML = '<tr><td colspan="2" class="text-center text-muted">Empty</td></tr>';
-                } else {
-                    queueBody.innerHTML = data.queue.map(item => `
-                        <tr>
-                            <td class="text-truncate" style="max-width: 300px;">${item.url}</td>
-                            <td>${item.options.provider || 'default'}</td>
-                        </tr>
-                    `).join('');
-                }
+        socket.on('disconnect', () => {
+            updateConnectionStatus(false);
+            showToast('Disconnected from server', 'error');
+        });
 
-                // Update History Table
-                const historyBody = document.getElementById('historyTable');
-                if (data.history.length === 0) {
-                    historyBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No history</td></tr>';
-                } else {
-                    historyBody.innerHTML = data.history.map(item => `
-                        <tr>
-                            <td style="font-size: 0.85em;">${item.timestamp.split(' ')[1]}</td>
-                            <td>
-                                <span class="badge ${item.status === 'COMPLETED' ? 'bg-success' : 'bg-danger'}">
-                                    ${item.status}
-                                </span>
-                            </td>
-                            <td class="text-truncate" style="max-width: 250px;">
-                                <a href="${item.url}" target="_blank" class="text-light text-decoration-none">${item.url}</a>
-                            </td>
-                        </tr>
-                    `).join('');
-                }
-            } catch (err) {
-                console.error("Dashboard poll failed", err);
+        socket.on('reconnect', () => {
+            updateConnectionStatus(true);
+            showToast('Reconnected!', 'success');
+        });
+
+        // Job State Updates
+        socket.on('job_state', (data) => {
+            console.log('Job State:', data);
+            if (data.status === 'COMPLETED' || data.status === 'FAILED') {
+                handleJobComplete(data);
+            } else {
+                activeJob = data;
+                updateActiveJobUI();
+            }
+        });
+
+        // Progress Updates
+        socket.on('job_progress', (data) => {
+            console.log('Progress:', data);
+            if (!activeJob) {
+                activeJob = {
+                    job_id: data.job_id,
+                    url: 'Processing...',
+                    status: 'RUNNING'
+                };
+            }
+            activeJob.progress = data.progress;
+            activeJob.stage = data.stage;
+            updateActiveJobUI();
+        });
+
+        // Log Updates
+        socket.on('job_log', (data) => {
+            addLog(data);
+        });
+
+        // Queue Updates
+        socket.on('queue_update', () => {
+            fetchStatus();
+        });
+
+        // ============ UI Updates ============
+        function updateConnectionStatus(connected) {
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+
+            if (connected) {
+                dot.classList.add('connected');
+                text.textContent = 'Connected';
+            } else {
+                dot.classList.remove('connected');
+                text.textContent = 'Disconnected';
             }
         }
 
-        // Poll every 1 second for real-time updates (was 3s, too slow)
-        // Inspired by: BMAD-Dashboard-Fix.md - Real-time polling best practice
-        setInterval(updateDashboard, 1000);
-        updateDashboard(); // Initial call
+        function updateActiveJobUI() {
+            const activeCard = document.getElementById('activeJobCard');
+            const noJobCard = document.getElementById('noJobCard');
+
+            if (activeJob) {
+                activeCard.style.display = 'block';
+                noJobCard.style.display = 'none';
+
+                document.getElementById('jobUrl').textContent = activeJob.url || 'Processing...';
+                document.getElementById('jobId').textContent = `ID: ${activeJob.job_id}`;
+                document.getElementById('jobStage').textContent = activeJob.stage || 'Processing...';
+
+                const progress = parseInt(activeJob.progress) || 0;
+                document.getElementById('jobPercent').textContent = `${progress}%`;
+                document.getElementById('progressFill').style.width = `${progress}%`;
+
+                const badge = document.getElementById('jobBadge');
+                badge.textContent = activeJob.status || 'RUNNING';
+                badge.className = 'badge badge-running';
+            } else {
+                activeCard.style.display = 'none';
+                noJobCard.style.display = 'block';
+            }
+        }
+
+        function handleJobComplete(data) {
+            const isSuccess = data.status === 'COMPLETED';
+            showToast(
+                isSuccess ? `Job ${data.job_id} completed!` : `Job ${data.job_id} failed`,
+                isSuccess ? 'success' : 'error'
+            );
+
+            // Clear active job after delay
+            setTimeout(() => {
+                activeJob = null;
+                logs = [];
+                updateActiveJobUI();
+                updateLogs();
+                fetchStatus();
+            }, 3000);
+        }
+
+        function addLog(data) {
+            logs.push(data);
+            if (logs.length > MAX_LOGS) {
+                logs = logs.slice(-MAX_LOGS);
+            }
+            updateLogs();
+        }
+
+        function updateLogs() {
+            const container = document.getElementById('logContainer');
+
+            if (logs.length === 0) {
+                container.innerHTML = '<div class="log-empty">Waiting for logs...</div>';
+                return;
+            }
+
+            container.innerHTML = logs.map(log => {
+                const levelClass = log.level === 'ERROR' ? 'error' :
+                    log.level === 'WARNING' ? 'warning' : '';
+                return `
+                    <div class="log-entry">
+                        <span class="log-time">[${log.timestamp || new Date().toLocaleTimeString()}]</span>
+                        <span class="log-message ${levelClass}">${escapeHtml(log.message)}</span>
+                    </div>
+                `;
+            }).join('');
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function updateQueue(data) {
+            const container = document.getElementById('queueList');
+            const badge = document.getElementById('queueBadge');
+
+            badge.textContent = data.length;
+
+            if (data.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <div>Queue is empty</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = data.map(item => `
+                <div class="queue-item">
+                    <span class="queue-url" title="${escapeHtml(item.url)}">${escapeHtml(item.url)}</span>
+                    <span class="queue-provider">${item.options?.provider || 'groq'}</span>
+                </div>
+            `).join('');
+        }
+
+        function updateHistory(data) {
+            const container = document.getElementById('historyList');
+
+            if (!data || data.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📋</div>
+                        <div>No history yet</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = data.slice(0, 5).map(item => {
+                const isSuccess = item.status === 'COMPLETED';
+                return `
+                    <div class="queue-item">
+                        <span class="queue-url" title="${escapeHtml(item.url)}">${escapeHtml(item.url)}</span>
+                        <span class="badge ${isSuccess ? 'badge-success' : 'badge-error'}">${item.status}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ============ API ============
+        async function fetchStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+
+                updateQueue(data.queue || []);
+                updateHistory(data.history || []);
+
+                if (data.running && data.running.length > 0 && !activeJob) {
+                    activeJob = data.running[0];
+                    updateActiveJobUI();
+                }
+            } catch (err) {
+                console.error('Failed to fetch status:', err);
+            }
+        }
+
+        // ============ Form Submit ============
+        document.getElementById('jobForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const url = document.getElementById('urlInput').value;
+            const provider = document.getElementById('providerSelect').value;
+
+            if (!url) return;
+
+            console.log('[Submit] Submitting job:', { url, provider });
+
+            try {
+                const formData = new FormData();
+                formData.append('url', url);
+                formData.append('provider', provider);
+
+                console.log('[Submit] Sending POST to /submit');
+                const res = await fetch('/submit', { method: 'POST', body: formData });
+
+                console.log('[Submit] Response:', { status: res.status, ok: res.ok });
+
+                if (res.ok) {
+                    document.getElementById('urlInput').value = '';
+                    showToast('Job submitted to queue!', 'success');
+                    fetchStatus();
+                } else {
+                    const error = await res.text();
+                    console.error('[Submit] Error response:', error);
+                    showToast(`Error: ${error}`, 'error');
+                }
+            } catch (err) {
+                console.error('[Submit] Network error:', err);
+                showToast('Failed to submit job', 'error');
+            }
+        });
+
+        // ============ Toast ============
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `
+                <span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ============ Utils ============
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ============ Init ============
+        fetchStatus();
+        setInterval(fetchStatus, 5000);
     </script>
 </body>
 

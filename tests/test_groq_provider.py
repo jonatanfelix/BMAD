@@ -1,6 +1,6 @@
 import os
 import pytest
-from modules.llm_provider import GroqProvider
+from modules.legacy.llm_provider import GroqProvider
 from dotenv import load_dotenv, find_dotenv
 
 # Ensure env is loaded before tests

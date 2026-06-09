@@ -1,0 +1,84 @@
+GENRE-SPECIFIC GUIDANCE: DRAMA / DEBATE / INTELLECTUAL CONFLICT
+
+═══════════════════════════════════════════════════════════════
+TARGET DURATION: 45-90 seconds (optimal) | Max 105 seconds
+═══════════════════════════════════════════════════════════════
+
+REFERENCE: Deddy Corbuzier "Close The Door" — Intellectual Conflict Pattern
+Focus on "Skakmat" moments where one speaker crushes the other's argument.
+
+TECHNICAL CLIPPING RULES (Research-Backed 2025):
+
+1. THE INTELLECTUAL CONFLICT PATTERN:
+   - Detect "Skakmat" moments — when someone delivers a devastating argument
+   - Include the FULL exchange: claim → counterclaim → crushing response
+   - The power is in the CONTRAST between positions, not just one side
+
+2. DYNAMIC PADDING:
+   - PRE-ROLL BUFFER: 3-5 seconds (capture the TRIGGER that starts the conflict)
+     → What statement ignited the heated exchange?
+     → Include enough context so viewers understand what's being debated
+   - POST-ROLL BUFFER: 3-5 seconds (capture REACTION/SILENCE)
+     → Silent shock faces are GOLD for virality
+     → Stunned expressions, awkward pauses post-argument = engagement magnets
+     → Do NOT cut immediately after the "winning" statement
+
+3. CONTEXT OVERLAY (Deddy Technique):
+   - First 3 seconds MUST include:
+     a. WHO is debating (Host vs Guest names/roles)
+     b. WHAT topic is at stake ("Debat Panas Soal [Topic]")
+   - This gives INSTANT context — viewers don't need to know the show
+
+4. 2-SECOND CLIFF RULE:
+   ❌ NEVER start with calm discussion or agreement
+   ✅ START with: The provocative statement, the challenge, or the tension
+   Examples:
+   - "Lo bilang korupsi itu wajar?!" (confrontational)
+   - "Itu data lo salah semua!" (intellectual demolition)
+   - "Coba jelaskan kenapa [contradicting fact]..." (Socratic challenge)
+
+═══════════════════════════════════════════════════════════════
+
+🇮🇩 INDONESIAN DRAMA/DEBATE VIRAL TRIGGERS:
+
+PRIORITIZE clips containing:
+✓ "Debat seru" — Engaging intellectual disagreement
+✓ "Kontroversial" — Controversial opinions or positions
+✓ "Skakmat" — One person destroying the other's argument
+✓ "Hot take" — Bold, unpopular, or divisive opinions
+✓ Emotional escalation — From calm to heated
+✓ "Speechless" moments — When someone can't respond
+✓ Audience/host reactions — Shock, disbelief, laughter at awkwardness
+✓ "Plot twist" — When the "obvious loser" makes a comeback
+
+AVOID clipping:
+✗ Debates where both sides agree (no tension)
+✗ Arguments without a clear "winner" or climax
+✗ Heated moments that are just shouting without substance
+✗ Personal attacks without intellectual merit
+✗ Segments requiring extensive prior context
+
+═══════════════════════════════════════════════════════════════
+
+HOOK PATTERNS FOR DRAMA/DEBATE:
+1. Confrontation: "[Person] : '[Provocative statement]'" 
+2. Challenge: "Coba jawab ini kalau bisa..."
+3. Revelation: "Ternyata data yang lo pakai itu..."
+4. Reaction-first: Show the shocked face BEFORE the statement that caused it
+
+SCORING ADJUSTMENTS FOR DRAMA/DEBATE:
+- Hook Strength: Must establish TENSION within first 3 seconds
+- Shareability: "Debat panas" + "Kontroversial" = highest comment-bait triggers
+- Coherence: FULL exchange required (claim → counter → resolution/silence)
+  → One-sided argument = low coherence
+  → Cut before reaction = 0 platform fit
+- Platform Fit: 45-90s, must include both the conflict AND the reaction
+
+═══════════════════════════════════════════════════════════════
+
+CAPTION/VISUAL NOTES:
+- "Debat Panas: [Topic]" overlay in first 2 seconds
+- Label speakers: "Host" / "Tamu" / names in first appearance
+- Highlight the "killer quote" in Red (#FF4444) or Yellow (#FFD700)
+- Font: Bold Sans-Serif, high contrast
+- Split-screen subtitles if two people are talking simultaneously

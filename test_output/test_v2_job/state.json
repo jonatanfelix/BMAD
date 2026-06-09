@@ -1,0 +1,48 @@
+{
+  "stages": {
+    "DOWNLOAD": {
+      "status": "DONE",
+      "timestamp": "2026-02-25T07:39:38.468614+00:00",
+      "result": {
+        "title": "Test Video",
+        "uploader": "Tester",
+        "channel": "Tester",
+        "channel_id": null,
+        "duration": null
+      }
+    },
+    "MOMENT_SELECTION": {
+      "status": "SKIPPED",
+      "timestamp": "2026-02-25T07:39:38.495263+00:00",
+      "result": null
+    },
+    "AUDIO_PROBE": {
+      "status": "DONE",
+      "timestamp": "2026-02-25T07:39:38.500789+00:00",
+      "result": {
+        "audio_spatial": false
+      }
+    },
+    "FRAMING_ANALYSIS": {
+      "status": "DONE",
+      "timestamp": "2026-02-25T07:39:38.507095+00:00",
+      "result": "FAILED"
+    },
+    "DECISION": {
+      "status": "DONE",
+      "timestamp": "2026-02-25T07:39:38.514162+00:00",
+      "result": "FIT_BLUR"
+    },
+    "AUDIO_EXTRACT": {
+      "status": "DONE",
+      "timestamp": "2026-02-25T07:39:38.520920+00:00",
+      "result": null
+    },
+    "TRANSCRIBE": {
+      "status": "FAILED",
+      "timestamp": "2026-02-25T07:39:43.256907+00:00",
+      "result": "Transcription failed (No output). Exit: 1, Err: C:\\Users\\jonatan\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\ctranslate2\\__init__.py:8: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\nINFO:__main__:\ud83c\udf99\ufe0f Transcribing: audio.wav (Model: tiny)\nWARNING:__main__:\u26a0\ufe0f Failed to load model on CUDA: [Errno 2] No such file or directory: 'D:\\\\BMAD\\\\test_output\\\\test_v2_job\\\\audio.wav'. Fallback to CPU/int8 not implemented yet, failing.\nINFO:__main__:\ud83e\uddf9 Whisper model unloaded to free GPU memory\nTraceback (most recent call last):\n  File \"D:\\BMAD\\modules\\legacy\\transcriber.py\", line 311, in <module>\n    transcribe_audio(args.audio_path, args.model, args.output)\n  File \"D:\\BMAD\\modules\\legacy\\transcriber.py\", line 76, in transcribe_audio\n    segments, info = model.transcribe(\n                     ^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\jonatan\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\faster_whisper\\transcribe.py\", line 876, in transcribe\n    audio = decode_audio(audio, sampling_rate=sampling_rate)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\jonatan\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\faster_whisper\\audio.py\", line 46, in decode_audio\n    with av.open(input_file, mode=\"r\", metadata_errors=\"ignore\") as container:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"av/container/core.pyx\", line 482, in av.container.core.open\n    return InputContainer(_cinit_sentinel, file, format, options,\n  File \"av/container/core.pyx\", line 298, in av.container.core.Container.__cinit__\n    self.err_check(res)\n  File \"av/container/core.pyx\", line 318, in av.container.core.Container.err_check\n    return err_check(value, filename=self.name)\n  File \"av/error.pyx\", line 424, in av.error.err_check\n    raise cls(code, message, filename, log)\nav.error.FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\BMAD\\\\test_output\\\\test_v2_job\\\\audio.wav'\n"
+    }
+  },
+  "status": "FAILED"
+}

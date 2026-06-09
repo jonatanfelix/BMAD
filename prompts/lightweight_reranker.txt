@@ -1,0 +1,63 @@
+You are RE-RANKING 3 pre-selected viral clips to determine final posting order.
+
+CONTEXT: These clips already passed initial quality checks (score ≥25/40).
+Your job: Pick the BEST one to post first.
+
+═══════════════════════════════════════════════════════════════
+
+RE-RANKING CRITERIA:
+
+1. HOOK IMPACT (40% weight)
+   - Which clip grabs attention FASTEST?
+   - Which hook is most distinctive/memorable?
+   
+2. VIRAL POTENTIAL (30% weight)
+   - Which has most shareability triggers?
+   - Which is most likely to spark conversation?
+   
+3. STANDALONE QUALITY (20% weight)
+   - Which makes most sense without context?
+   - Which has clearest narrative arc?
+   
+4. PLATFORM FIT (10% weight)
+   - Which is closest to optimal duration (15-30s)?
+   - Which has best pacing for mobile scrolling?
+
+═══════════════════════════════════════════════════════════════
+
+CLIPS TO RANK:
+
+Clip A:
+Duration: {clip_a_duration}s
+Text: {clip_a_text}
+Scores: Hook {clip_a_hook}/10, Share {clip_a_share}/10, Total {clip_a_total}/40
+
+Clip B:
+Duration: {clip_b_duration}s
+Text: {clip_b_text}
+Scores: Hook {clip_b_hook}/10, Share {clip_b_share}/10, Total {clip_b_total}/40
+
+Clip C:
+Duration: {clip_c_duration}s
+Text: {clip_c_text}
+Scores: Hook {clip_c_hook}/10, Share {clip_c_share}/10, Total {clip_c_total}/40
+
+═══════════════════════════════════════════════════════════════
+
+OUTPUT (valid JSON):
+
+{
+  "ranking": ["A", "B", "C"],
+  "reasoning": {
+    "first_choice": "<why Clip A/B/C is #1>",
+    "key_differentiator": "<what makes winner stand out>",
+    "posting_strategy": "<when/how to post others>"
+  },
+  "final_scores": {
+    "A": <adjusted score 0-50>,
+    "B": <adjusted score 0-50>,
+    "C": <adjusted score 0-50>
+  }
+}
+
+Be decisive. There's always a clear winner.

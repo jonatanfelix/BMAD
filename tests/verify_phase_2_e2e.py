@@ -24,7 +24,7 @@ def verify_e2e():
     print("--- 2. Submit Job (Override Provider=local) ---")
     client = app.test_client()
     rv = client.post('/submit', data={
-        'url': 'https://www.youtube.com/watch?v=9VT7tT0sk6w',
+        'url': 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
         'provider': 'local' 
     })
     assert rv.status_code == 200
@@ -35,36 +35,84 @@ def verify_e2e():
     assert '"provider": "local"' in content
     print(f"✓ Queue Content Verified:\n{content.strip()}")
     
-    # 3. Run Pipeline
+    # 3. Run Pipeline (Async)
     print("--- 3. Run Pipeline ---")
-    # Run runner.py as subprocess
-    result = subprocess.run([sys.executable, "runner.py"], capture_output=True, text=True)
     
-    # 4. Verify Runner picked up override
-    print("--- 4. Verify Logs ---")
-    log_path = job_dir / "job.log"
-    if not log_path.exists():
-        print("❌ Job log not found!")
-        print(f"STDOUT:\n{result.stdout}")
-        print(f"STDERR:\n{result.stderr}")
-        sys.exit(1)
-        
-    log_content = log_path.read_text(encoding='utf-8')
+    # We need to run runner.py in background because it's an infinite loop
+    runner_process = subprocess.Popen(
+        [sys.executable, "runner.py"], 
+        stdout=subprocess.PIPE, 
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1, # Line buffered
+        universal_newlines=True,
+        encoding='utf-8'
+    )
     
-    if "Using Provider: LocalProvider" in log_content:
-        print("✅ SUCCESS: Runner used LocalProvider (Override confirmed)")
-    elif "Using Provider: GroqProvider" in log_content:
-        print("❌ FAILURE: Runner used GroqProvider (Override failed)")
-        sys.exit(1)
-    else:
-        print("❓ WARNING: Provider not found in logs. Check output.")
-        # print(log_content)
+    # 4. Monitor Output to get Job ID
+    print("--- 4. Monitor Runner ---")
+    job_id = None
     
-    # Also check if it completed
-    if "Job job_001 Completed" in log_content:
-        print("✅ Job Completed successfully.")
-    else:
-        print("⚠️ Job did not complete (might be expected for Local provider if not implemented fully, but we check instantiation).")
+    try:
+        start_time = time.time()
+        while time.time() - start_time < 300: # 5 min timeout
+            # Non-blocking read of stdout
+            if runner_process.poll() is not None:
+                print("❌ Runner exited unexpectedly!")
+                print("STDOUT:", runner_process.stdout.read())
+                print("STDERR:", runner_process.stderr.read())
+                sys.exit(1)
+                
+            line = runner_process.stdout.readline()
+            if line:
+                print(f"[Runner] {line.strip()}")
+                if "Processing job_" in line:
+                    # Extract ID: "--- 🚀 Processing job_1769448065 ---"
+                    import re
+                    match = re.search(r"Processing (job_\d+)", line)
+                    if match:
+                        job_id = match.group(1)
+                        print(f"✅ Found Job ID: {job_id}")
+                
+                if "Job COMPLETED" in line and job_id: # or "Job FAILED"
+                     print("✅ Job Completed Log Detected in Stdout")
+                     break
+                     
+                if "Job FAILED" in line and job_id:
+                     print("❌ Job Failed Log Detected in Stdout")
+                     sys.exit(1)
+
+            time.sleep(0.1)
+            
+        if not job_id:
+            print("❌ Timeout waiting for Job ID")
+            sys.exit(1)
+            
+        # Check specific log content for LocalProvider verification
+        log_path = Path(f"runtime/jobs/{job_id}/job.log")
+        if not log_path.exists():
+             print(f"❌ Job log not found at {log_path}")
+             sys.exit(1)
+             
+        log_content = log_path.read_text(encoding='utf-8')
+        if "Using Provider: LocalProvider" in log_content:
+            print("✅ SUCCESS: Runner used LocalProvider (Override confirmed)")
+            # Additional success checks
+            if "Total Candidates: 15" in log_content or "Running AI Ranker" in log_content:
+                 print("✅ Pipeline progress verified")
+        elif "Using Provider: GroqProvider" in log_content:
+            print("❌ FAILURE: Runner used GroqProvider (Override failed)")
+            sys.exit(1)
+        else:
+            print("❓ WARNING: Provider usage not found in logs. (Maybe crashed before?)")
+            
+    finally:
+        print("Terminating runner...")
+        runner_process.terminate()
+        try:
+            runner_process.wait(timeout=5)
+        except:
+            runner_process.kill()
 
 if __name__ == "__main__":
     verify_e2e()

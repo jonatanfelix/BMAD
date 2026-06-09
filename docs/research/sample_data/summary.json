@@ -1,0 +1,32 @@
+{
+  "research_run_id": "RR-EXAMPLE-0001",
+  "notes": "Sample summary artifact for payload-contract validation",
+  "window_days": 14,
+  "top_duration_buckets": [
+    {
+      "bucket": "18-24s",
+      "viral_rate": 0.34,
+      "sample_size": 72
+    },
+    {
+      "bucket": "25-35s",
+      "viral_rate": 0.29,
+      "sample_size": 64
+    },
+    {
+      "bucket": "36-50s",
+      "viral_rate": 0.19,
+      "sample_size": 41
+    }
+  ],
+  "hook_type_distribution": {
+    "question_hook": 0.41,
+    "surprise_statement": 0.33,
+    "challenge_hook": 0.26
+  },
+  "viral_vs_nonviral_delta": {
+    "retention_median_delta": 0.13,
+    "retention_p75_delta": 0.19,
+    "hook_score_median_delta": 0.22
+  }
+}

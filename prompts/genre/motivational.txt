@@ -1,0 +1,83 @@
+GENRE-SPECIFIC GUIDANCE: MOTIVATIONAL / INSPIRATIONAL / EMOTIONAL
+
+═══════════════════════════════════════════════════════════════
+TARGET DURATION: 60-90 seconds (optimal) | Max 105 seconds
+═══════════════════════════════════════════════════════════════
+
+REFERENCE: Denny Sumargo "Curhat Bang" — Emotional Trailer Technique
+60-90s clips starting IN MEDIAS RES at the emotional peak.
+
+TECHNICAL CLIPPING RULES (Research-Backed 2025):
+
+1. THE EMOTIONAL TRAILER TECHNIQUE:
+   - Start DIRECTLY at the emotional climax (voice cracking, tears, raw honesty)
+   - Do NOT start with the calm buildup — jump to the moment
+   - Let the clip work as a "trailer" that makes viewers want the full video
+   - Benchmark: Denny Sumargo never starts with "Halo guys" — always mid-emotion
+
+2. DYNAMIC PADDING:
+   - PRE-ROLL BUFFER: 3-5 seconds before the emotional peak
+     → Just enough context so viewers understand WHY this person is emotional
+     → Must include the TRIGGER sentence (what caused the emotion)
+   - POST-ROLL BUFFER: 1-2 seconds of emotional silence
+     → Let the weight of the moment sink in
+     → "Dead air" is ACCEPTABLE in motivational content (for emotional impact)
+
+3. NARRATIVE ARC (Within 60-90s):
+   - Problem/Pain → Turning Point → Insight/Resolution
+   - The clip must FEEL complete — the viewer should get goosebumps or empathy
+   - If only the problem is shown without hope/resolution → too depressing (REJECT)
+
+4. 2-SECOND CLIFF RULE:
+   ❌ NEVER start with: "Jadi guys...", "Ini cerita gue..."
+   ✅ START with: Direct emotional statement or raw vulnerability
+   Examples:
+   - "Gue hampir bunuh diri waktu itu..." (raw vulnerability)
+   - "Gajinya 200 juta tapi gue depresi..." (contrast/shock)
+   - "Mama gue bilang hal ini sebelum dia meninggal..." (emotional weight)
+
+═══════════════════════════════════════════════════════════════
+
+🇮🇩 INDONESIAN MOTIVATIONAL VIRAL TRIGGERS:
+
+PRIORITIZE clips containing:
+✓ Raw emotional vulnerability (voice cracking, tears)
+✓ "Relate banget" — Universal human experiences
+✓ Life plot twists — From failure to success, or unexpected turns
+✓ Family/parent moments — Very powerful trigger in Indonesian culture
+✓ "Healing" — Personal growth, self-discovery, finding peace
+✓ Financial struggle → success stories (very relatable in Indo)
+✓ "Jujurly" — Brutally honest life admissions
+✓ "Deep" — Profound wisdom from experience
+
+AVOID clipping:
+✗ Generic "motivational quotes" without personal story
+✗ Preaching without vulnerability (feels fake)
+✗ Only showing pain without hope/resolution
+✗ Segments that feel like clickbait without substance
+✗ Over-produced emotional manipulation
+
+═══════════════════════════════════════════════════════════════
+
+HOOK PATTERNS FOR MOTIVATIONAL:
+1. Vulnerability Opening: "Gue pernah [painful experience]..."
+2. Contrast Hook: "[Success] tapi [hidden struggle]..."
+3. Last Words/Legacy: "[Person] bilang hal ini sebelum [life event]..."
+4. POV Emotional: "POV: Lo akhirnya bisa [achievement] setelah [struggle]..."
+
+SCORING ADJUSTMENTS FOR MOTIVATIONAL:
+- Hook Strength: Must create immediate empathy or curiosity in first 3 seconds
+- Shareability: "Bikin nangis" + "Bikin mikir" = highest share-to-Story rate
+- Coherence: Full emotional arc (pain → hope) is MANDATORY
+  → Pain without resolution = too depressing (REJECT)
+  → Resolution without setup = no impact
+- Platform Fit: 60-90s is the sweet spot. Shorter clips lose emotional depth.
+
+═══════════════════════════════════════════════════════════════
+
+CAPTION/VISUAL NOTES:
+- Use STATIC large captions (Yellow/White) for key emotional quotes
+- Not rapid subtitle — slow, impactful text overlay
+- Font: Clean bold Sans-Serif
+- Place in Golden Zone (center-top 30% of screen)
+- Match text timing with emotional peaks

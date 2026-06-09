@@ -1,0 +1,38 @@
+OBJECTIVE:
+Analyze the transcript and identify the TOP 3 viral short clips (15-60s) that ALREADY satisfy all viral criteria.
+This is a ONE-SHOT analysis to minimize API calls. 
+
+CRITICAL CRITERIA (ALL MUST BE MET):
+1.  **Strong Hook (First 3s)**: The clip MUST start with an attention-grabbing sentence (curiosity, conflict, bold statement). Score >= 7/10.
+2.  **Viral Value**: Contains at least 3 shareability triggers (e.g., Relatability, Utility, Controversy, Humor).
+3.  **Coherence**: Must be a standalone segment with a clear Start and End. No mid-sentence cuts.
+4.  **Duration**: Strictly 15-60 seconds. Best is 15-30s.
+
+GENRE GUIDANCE:
+{genre_guidance}
+
+TRANSCRIPT WITH TIMESTAMPS:
+{transcript_with_timestamps}
+
+INSTRUCTIONS:
+- Scan the entire transcript.
+- Find candidates.
+- FILTER YOURSELF: Discard any clip with a weak hook or boring start.
+- RANK them by viral potential (1 = Best).
+- Return ONLY the top 3-5 clips.
+
+OUTPUT FORMAT (Pure JSON):
+{
+  "clips": [
+    {
+      "rank": 1,
+      "start_time": 10.5,
+      "end_time": 35.2,
+      "duration": 24.7,
+      "transcript_text": "Full text of the clip...",
+      "hook_score": 9,
+      "viral_reasoning": "Starts with 'You won't believe this...', high energy, actionable tip."
+    },
+    ...
+  ]
+}

@@ -1,0 +1,4 @@
+{"start": 0.0, "end": 5.0, "text": "This is the setup.", "avg_logprob": -0.1, "no_speech_prob": 0.1}
+{"start": 5.0, "end": 10.0, "text": "Ternyata this is the anchor hook.", "avg_logprob": -0.1, "no_speech_prob": 0.1}
+{"start": 10.0, "end": 15.0, "text": "This is the payoff.", "avg_logprob": -0.1, "no_speech_prob": 0.1}
+{"start": 15.0, "end": 20.0, "text": "Another setup here.", "avg_logprob": -0.1, "no_speech_prob": 0.1}

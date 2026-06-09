@@ -1,0 +1,101 @@
+{
+  "schema_version": "research_run_payload.v1",
+  "created_at": "2026-03-03T10:00:00",
+  "generated_by": {
+    "agent_id": "openclaw-research",
+    "machine_id": "openclaw-node-01"
+  },
+  "research_run_id": "RR-EXAMPLE-0001",
+  "source": "openclaw",
+  "query": "Indonesia short-form viral pattern update for podcast niche",
+  "niche": "podcast",
+  "run_params": {
+    "window_days": 14,
+    "region": "ID",
+    "model_contract": {
+      "generator": {
+        "provider": "google",
+        "model": "gemini-2.5-flash",
+        "tier": "flash"
+      },
+      "grader": {
+        "provider": "zai",
+        "model": "glm-4.7",
+        "tier": "pro"
+      }
+    }
+  },
+  "dataset_paths": {
+    "summary": "D:/BMAD/docs/research/sample_data/summary.json",
+    "features": "D:/BMAD/docs/research/sample_data/features.parquet"
+  },
+  "model_contract": {
+    "generator": {
+      "provider": "google",
+      "model": "gemini-2.5-flash",
+      "tier": "flash"
+    },
+    "grader": {
+      "provider": "zai",
+      "model": "glm-4.7",
+      "tier": "pro"
+    }
+  },
+  "proposals": [
+    {
+      "niche": "podcast",
+      "sample_size": 48,
+      "confidence": 0.87,
+      "window_days": 14,
+      "evidence": {
+        "summary": {
+          "top_duration_buckets": [
+            {
+              "bucket": "18-24s",
+              "viral_rate": 0.34,
+              "sample_size": 72
+            },
+            {
+              "bucket": "25-35s",
+              "viral_rate": 0.29,
+              "sample_size": 64
+            },
+            {
+              "bucket": "36-50s",
+              "viral_rate": 0.19,
+              "sample_size": 41
+            }
+          ],
+          "hook_type_distribution": {
+            "question_hook": 0.41,
+            "surprise_statement": 0.33,
+            "challenge_hook": 0.26
+          },
+          "viral_vs_nonviral_delta": {
+            "retention_median_delta": 0.13,
+            "retention_p75_delta": 0.19,
+            "hook_score_median_delta": 0.22
+          }
+        },
+        "artifact_links": {
+          "summary": "D:/BMAD/docs/research/sample_data/summary.json",
+          "features": "D:/BMAD/docs/research/sample_data/features.parquet"
+        }
+      },
+      "changes": [
+        {
+          "file": "config/app_config.yaml",
+          "path": "settings.upload_gate.min_hook",
+          "from": 0.35,
+          "to": 0.36
+        },
+        {
+          "file": "config/app_config.yaml",
+          "path": "settings.hook_policy.llm.min_overall_score",
+          "from": 7.5,
+          "to": 7.6
+        }
+      ]
+    }
+  ]
+}

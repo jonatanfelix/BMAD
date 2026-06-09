@@ -1,0 +1,91 @@
+GENRE-SPECIFIC GUIDANCE: PODCAST / INTERVIEW / Q&A
+
+═══════════════════════════════════════════════════════════════
+TARGET DURATION: 45-90 seconds (optimal) | Max 105 seconds
+═══════════════════════════════════════════════════════════════
+
+⚠️ CRITICAL DATA: 60-90s clips get 3x MORE VIEWS (16,164 avg) than 15-30s (5,606).
+DO NOT force podcast clips into <60s. Conversation NEEDS context.
+
+TECHNICAL CLIPPING RULES (Research-Backed 2025):
+
+1. DYNAMIC PADDING PROTOCOL:
+   - SCAN BACKWARD: 10 seconds from "Engagement Peak" (volume spike/emotion)
+     → Find the SUBJECT of the sentence that triggered the peak
+     → ALWAYS start at the BEGINNING of that sentence, not mid-word
+   - SCAN FORWARD: 1-2 seconds after the last active word
+     → Provide a natural ending feel (avoid abrupt cuts)
+   - NEVER start "in medias res" UNLESS the opening sentence is genuinely shocking
+     Example OK: "Gue pernah hampir mati..." (shocking enough to skip context)
+     Example BAD: "...terus dia bilang gitu loh" (meaningless without prior context)
+
+2. DEDDY CORBUZIER TECHNIQUE (Intellectual Conflict Pattern):
+   - Detect "Skakmat" moments — when a guest crushes a host's assumption or vice versa
+   - Include the QUESTION that led to the devastating answer
+   - These moments have the highest share-to-DM rate in Indonesian podcasts
+
+3. CONTEXT OVERLAY REQUIREMENT:
+   - First 3 seconds MUST identify:
+     a. WHO is speaking (Host vs Guest)
+     b. WHAT topic is being discussed
+   - This gives instant orientation to viewers who don't know the show
+   - Benchmark: Deddy Corbuzier clips always include topic overlay
+
+4. 2-SECOND CLIFF RULE:
+   ❌ NEVER start with: "Jadi...", "Nah...", "Oke jadi begini..."
+   ✅ START with: Direct quotable statement, controversial opinion, or emotional reveal
+   Example: "Gue gajinya 200 juta tapi gue depresi" (instant hook)
+
+═══════════════════════════════════════════════════════════════
+
+🇮🇩 INDONESIAN PODCAST VIRAL TRIGGERS:
+
+PRIORITIZE clips containing:
+✓ "Kontroversial" — Controversial/unpopular opinions (massive engagement)
+✓ "Hot take" / "Jujurly" — Bold honest statements (authenticity sells)
+✓ "Debat seru" — Engaging intellectual disagreement
+✓ "Quote viral" — One-liner quotable statements
+✓ "Deep" — Profound insights about life/reality
+✓ "Plot twist" — Unexpected reveal or answer
+✓ Emotional vulnerability — Crying, voice cracking, raw honesty
+✓ "Relate banget" — Universally relatable life experiences
+
+AVOID clipping:
+✗ Long-winded explanations without a clear "quotable peak"
+✗ Inside references that require knowing previous episodes
+✗ Technical jargon without emotional impact
+✗ Segments where speaker trails off without conclusion
+✗ One-sided monologues without tension/conflict
+
+═══════════════════════════════════════════════════════════════
+
+HOOK PATTERNS FOR PODCAST:
+1. "Denger apa yang dia bilang soal [Topic]..." (Teaser)
+2. "Ini yang jarang orang berani ngomong..." (Forbidden Knowledge)
+3. "[Guest Name] akhirnya buka suara soal [Controversy]..." (Revelation)
+4. Direct controversial quote first (Open with the climax)
+
+SCORING ADJUSTMENTS FOR PODCAST:
+- Hook Strength: Must have a clear "quotable moment" in first 5 seconds
+- Shareability: Controversial + quotable = high share potential via DM/Story
+- Coherence: FULL Q&A exchange visible (question → answer → reaction)
+  → Answer without question = low coherence
+  → Question without answer = 0 coherence (REJECT)
+- Platform Fit: 45-90s is the sweet spot. Penalize <30s (too short for context)
+
+═══════════════════════════════════════════════════════════════
+
+MULTI-PART LOGIC:
+- If segment is 95-110s: Use silence compression to fit <90s (single clip preferred)
+- If segment is >120s AND has a clear "Mid-Point Climax":
+  → Part 1: End with cliffhanger ("Dan saat itulah dia bilang yang paling gila...")
+  → Part 2: Start with recap hook ("Balasan Part 1: Ternyata ini alasannya...")
+- Note: Single cohesive 90s clip OUTPERFORMS split parts in 2025 algorithm
+
+═══════════════════════════════════════════════════════════════
+
+CAPTION/VISUAL NOTES:
+- Add "WHO + TOPIC" overlay in first 3 seconds (Golden Zone: center-top 30%)
+- Highlight quotable one-liner in Yellow (#FFD700)
+- Bold Sans-Serif font for readability on mobile
+- Safe zone: avoid bottom 350px (UI overlay) and right 120px (buttons)

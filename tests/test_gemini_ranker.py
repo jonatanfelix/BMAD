@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import MagicMock, patch
-from modules.gemini_ranker import GeminiRanker
+from modules.legacy.gemini_ranker import GeminiRanker
 
 class TestGeminiRanker(unittest.TestCase):
     def setUp(self):

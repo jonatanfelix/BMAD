@@ -1,0 +1,74 @@
+GENRE-SPECIFIC GUIDANCE: EDUCATIONAL / TIPS / HOW-TO
+
+═══════════════════════════════════════════════════════════════
+TARGET DURATION: 45-75 seconds (optimal) | Max 90 seconds
+═══════════════════════════════════════════════════════════════
+
+TECHNICAL CLIPPING RULES (Research-Backed 2025):
+
+1. DYNAMIC PADDING:
+   - PRE-ROLL BUFFER: 1-2 seconds only (start DIRECTLY at Problem or Solution)
+     → No "Halo guys", no "Oke jadi hari ini kita mau bahas..."
+     → Jump straight to value: "Ternyata [Fact]..." or "Cara [Solution]..."
+   - POST-ROLL BUFFER: 0 seconds (HARD CUT)
+     → Cut immediately after the last instruction/fact
+     → This triggers LOOP behavior (viewers rewatch to absorb info)
+     → Dead air after "tips" kills retention instantly
+
+2. INFO-DENSITY CHECK:
+   - Value delivery every 15 seconds minimum
+   - If there's a 15-second gap without new information → trim or reject
+   - Each segment must have a clear "takeaway" moment
+
+3. 2-SECOND CLIFF RULE:
+   ❌ NEVER start with: "Jadi guys...", "Oke hari ini...", "Sebelum itu..."
+   ✅ START with: Problem statement, shocking fact, or direct solution
+   Examples:
+   - "Lu tau ga kenapa orang gaji UMR bisa punya rumah 2 tahun?"
+   - "Stop pakai [X] kalau gamau [Consequence]!"
+   - "Cuma 1 menit, skill ngedit lo setara pro."
+
+═══════════════════════════════════════════════════════════════
+
+🇮🇩 INDONESIAN EDUCATIONAL VIRAL TRIGGERS:
+
+PRIORITIZE clips containing:
+✓ "Tips" / "Cara" — Actionable how-to content
+✓ "Fakta menarik" — Mind-blowing facts ("Did you know?")
+✓ "Life hack" — Practical everyday solutions
+✓ "Salah kaprah" — Common misconceptions debunked
+✓ "Hemat" — Money-saving/efficiency tips
+✓ "Skill baru" — Learn quickly, instant application
+✓ "Langsung praktek" — Try it now / immediate result
+✓ "Valid" / "No Debat" — Authoritative statement
+
+AVOID clipping:
+✗ Theory without practical application
+✗ Too technical/academic without simplification
+✗ Information overload (>5 facts per clip)
+✗ Multi-part explanations (must be standalone)
+✗ Segments where speaker repeats same point
+
+═══════════════════════════════════════════════════════════════
+
+HOOK PATTERNS FOR EDUCATIONAL:
+1. Curiosity Gap: "Lu tau ga kenapa [Counter-Intuitive Fact]?" 
+2. Loss Aversion: "Jangan [Action] sebelum nonton ini!"
+3. Value Promise: "Cuma [Time], [Achievement]..."
+4. Misconception Reveal: "Semua orang salah soal [Topic]..."
+
+SCORING ADJUSTMENTS FOR EDUCATIONAL:
+- Hook Strength: Must promise clear value in first 3 seconds
+- Shareability: "Save for later" + "Tag teman yang butuh" triggers
+- Coherence: CRITICAL (10/10 weight) — problem → solution MUST be complete
+  → Tips tanpa result = low coherence
+  → Solution tanpa problem context = confusing
+- Platform Fit: 45-75s sweet spot, penalize <30s (too shallow for education)
+
+═══════════════════════════════════════════════════════════════
+
+CAPTION/VISUAL NOTES:
+- Number each step/tip in overlay (Step 1, Step 2...)
+- Highlight key terms in Green (#00FF00) — associated with "tips/solution"
+- Bold Sans-Serif font, center-top Golden Zone placement
+- Maximum 2 lines per subtitle frame for readability

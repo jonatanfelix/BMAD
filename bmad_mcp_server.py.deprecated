@@ -1,0 +1,163 @@
+import json
+import os
+import glob
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+import requests
+from mcp.server.fastmcp import FastMCP
+
+BMAD_BASE_URL = os.environ.get("BMAD_BASE_URL", "http://localhost:5000")
+# Using correct path for runtime jobs
+BMAD_RUNTIME_JOBS = Path(os.environ.get("BMAD_RUNTIME_JOBS", str(Path(__file__).parent / "runtime" / "jobs")))
+
+mcp = FastMCP("BMAD MCP Server")
+
+def _job_dir(job_id: str) -> Path:
+    return BMAD_RUNTIME_JOBS / job_id
+
+def _read_json(path: Path) -> Optional[Dict[str, Any]]:
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+def _list_recent_job_ids(limit: int = 20) -> List[str]:
+    if not BMAD_RUNTIME_JOBS.exists():
+        return []
+    job_dirs = [p for p in BMAD_RUNTIME_JOBS.iterdir() if p.is_dir() and p.name.startswith("job_")]
+    job_dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return [p.name for p in job_dirs[:limit]]
+
+@mcp.tool()
+def bmad_submit_job(
+    url: str,
+    niche: str = "auto",
+    smart_v2: bool = True,
+    clips_per_video: Optional[int] = None
+) -> Dict[str, Any]:
+    """
+    Submit a BMAD job (YouTube URL). Returns job_id.
+    """
+    payload: Dict[str, Any] = {
+        "url": url,
+        "niche": niche,
+        "smart_mode": {"enabled": False},  # keep v1 off by default
+        "smart_v2": {"enabled": smart_v2},
+    }
+    if clips_per_video is not None:
+        payload.setdefault("moment_cfg", {}).setdefault("output", {})["clips_per_video"] = clips_per_video
+
+    try:
+        # Call BMAD API so jobstore creates job_id properly
+        r = requests.post(f"{BMAD_BASE_URL}/api/download", json=payload, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+        job_id = data.get("job_id") or data.get("id") or data.get("jobId")
+        return {"job_id": job_id, "raw": data}
+    except requests.exceptions.Timeout:
+        return {"error": "Connection to BMAD Backend Timeout. Ensure start.bat is running."}
+    except requests.exceptions.ConnectionError:
+         return {"error": "Connection to BMAD Backend Failed. Ensure start.bat is running on localhost:5000."}
+    except Exception as e:
+         return {"error": str(e)}
+
+@mcp.tool()
+def bmad_get_job_status(job_id: str) -> Dict[str, Any]:
+    """
+    Read runtime/jobs/{job_id}/state.json and return status.
+    """
+    state_file = _job_dir(job_id) / "state.json"
+    state = _read_json(state_file) or {}
+    return {
+        "job_id": job_id,
+        "state": state,
+        "exists": _job_dir(job_id).exists(),
+        "updated_at_epoch": state_file.stat().st_mtime if state_file.exists() else None,
+    }
+
+@mcp.tool()
+def bmad_get_moments(job_id: str) -> Dict[str, Any]:
+    """
+    Read moments.json (final timestamps) for a specific job_id.
+    """
+    moments = _read_json(_job_dir(job_id) / "moments.json")
+    return {"job_id": job_id, "moments": moments}
+
+@mcp.tool()
+def bmad_get_outputs(job_id: str) -> Dict[str, Any]:
+    """
+    List output files (vertical clips, subtitles, debug bundle).
+    """
+    jd = _job_dir(job_id)
+    if not jd.exists():
+         return {"error": "Job directory does not exist"}
+         
+    outputs = sorted([str(p) for p in jd.glob("output_vertical_*.mp4")])
+    clips = sorted([str(p) for p in jd.glob("input_clipped_*.mp4")])
+    subs = sorted([str(p) for p in jd.glob("subs_*.ass")])
+    debug_dir = jd / "debug"
+    debug_files = []
+    if debug_dir.exists():
+        debug_files = sorted([str(p) for p in debug_dir.glob("*")])
+
+    return {
+        "job_id": job_id,
+        "outputs": outputs,
+        "clips": clips,
+        "subs": subs,
+        "debug_files": debug_files,
+    }
+
+@mcp.tool()
+def bmad_list_jobs(limit: int = 20) -> Dict[str, Any]:
+    """
+    List recent job IDs and their status.
+    """
+    ids = _list_recent_job_ids(limit=limit)
+    items = []
+    for jid in ids:
+        state = _read_json(_job_dir(jid) / "state.json") or {}
+        items.append({"job_id": jid, "state": state.get("status") or state.get("state") or state.get("stage")})
+    return {"jobs": items}
+
+@mcp.tool()
+def bmad_tail_log(job_id: str, lines: int = 200) -> Dict[str, Any]:
+    """
+    Tail job.log or latest log file in job directory.
+    """
+    jd = _job_dir(job_id)
+    if not jd.exists():
+        return {"job_id": job_id, "log": None, "error": "Job directory not found"}
+
+    candidates = []
+    for name in ["job.log", "runner.log", "log.txt", "remote_bot.log"]:
+        p = jd / name
+        if p.exists():
+            candidates.append(p)
+    
+    # Check parent dir logs if no job-specific logs (e.g., UI error)
+    if not candidates:
+         for name in ["backend_err.log", "remote_bot.log"]:
+             p = jd.parent.parent.parent / name
+             if p.exists():
+                  candidates.append(p)
+                  
+    candidates += list(jd.glob("*.log"))
+
+    if not candidates:
+        return {"job_id": job_id, "log": None}
+
+    log_path = max(candidates, key=lambda p: p.stat().st_mtime)
+    try:
+        txt = log_path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        return {"job_id": job_id, "log_path": str(log_path), "tail": "\n".join(txt[-lines:])}
+    except Exception as e:
+        return {"job_id": job_id, "error": f"Failed to read log: {str(e)}"}
+
+if __name__ == "__main__":
+    # Standard MCP stdio transport
+    print("BMAD MCP Server started.", flush=True)
+    mcp.run()

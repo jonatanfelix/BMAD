@@ -1,0 +1,132 @@
+paths:
+  runtime_dir: runtime
+  models_dir: models
+  fonts_dir: fonts
+  output_dir: runtime/jobs
+youtube:
+  enabled: true
+  daily_quota_target: 5
+  min_upload_interval_sec: 8640
+  upload_schedule:
+    enabled: true
+    timezone: Asia/Jakarta
+    mode: formula
+    anchor_mode: daily_first_attempt
+    catchup_immediate_if_missed: false
+    first_slot_time: 09:30
+    interval_min: 165
+    slots_count: 6
+    window_before_min: 15
+    window_after_min: 15
+    first_window_backward_disabled: true
+    allow_first_immediate_if_empty: false
+    allow_immediate_until_target: false
+  active_profile: your_email@gmail.com
+  client_secret_path: config/client_secret.json
+  credentials_path: config/youtube_credentials.json
+  privacy_status: public
+  category_id: '22'
+  auto_tags:
+  - '#shorts'
+  - '#viral'
+  youtube_transcript_io_key: ${YOUTUBE_TRANSCRIPT_IO_KEY}
+  seo_generation:
+    enabled: true
+    strict_model_only: true
+    max_regeneration_rounds: 3
+    timeout_sec: 90
+    generator:
+      provider: gemini_cli
+      model: gemini-2.5-flash
+      variant_count: 4
+    reviewer:
+      provider: openclaw_glm
+      model: zai/glm-4.7
+      fallback_provider: gemini_cli
+      fallback_model: gemini-2.5-pro
+      min_score: 7.5
+  profiles:
+    your_email@gmail.com: config/youtube_credentials_your_email.json
+telegram:
+  enabled: true
+  bot_token: ${TELEGRAM_BOT_TOKEN}
+  chat_id: ${TELEGRAM_CHAT_ID}
+output:
+  cleanup_enabled: false
+  framing_mode: auto
+downloader:
+  provider: auto
+  cookies_path: cookies.txt
+settings:
+  flask_port: 5000
+  max_retries: 3
+  download:
+    min_height: 720
+  source:
+    allowed_channel_ids:
+    - UC0rzsIrAxF4kCsALP6J2EsA
+    - UCFWKvu581DpCRFfadjjIy7w
+    - UC5rEjJFYx03lhODA9uH9zew
+    - UCapUP1gKtGuhEkyaaHwxlpw
+    - UCamwEBao0i0J1_Nqf3beqgA
+    - UC8O1oIH7aEeULTmCmmCRlnQ
+    - UCU7U3fcM-PQs39jFSj5pVMg
+    - UCio3ArXLJ_Mo8FLLGVzIC5A
+    - UCcB5cXUCggZGnVzR_84Xyag
+    min_duration_sec: 1800
+    discovery:
+      enabled: true
+      fetch_multiplier: 3
+      min_views: 500
+      min_view_velocity: 40.0
+      min_age_hours: 1.0
+      max_age_hours: 336.0
+  face_detection_threshold: 0.7
+  framing_separation_threshold: 0.35
+  language: id
+  whisper_model: small
+  sampling_rate_fps: 1
+  min_subtitle_duration_ms: 120
+  youtube_autotrigger:
+    enabled: true
+    interval_sec: 60
+    heartbeat_ttl_sec: 180
+    supervisor_interval_sec: 60
+    supervisor_initial_delay_sec: 90
+    auto_start_on_dashboard: true
+  youtube_downloader:
+    cookiefile: cookies.txt
+    player_clients:
+    - default
+    - mweb
+    po_token: ''
+    po_token_client: mweb.gvs
+    retry_sleep_min_sec: 5
+    retry_sleep_max_sec: 10
+  telegram_progress:
+    enabled: true
+    bot_token: ${TELEGRAM_PROGRESS_BOT_TOKEN}
+    chat_id: ${TELEGRAM_CHAT_ID}
+    interval_sec: 1
+    max_lines_per_message: 8
+    start_at_end: true
+    files:
+    - runtime/logs/worker.log.out.log
+    - runtime/logs/worker.log.err.log
+    - runtime/logs/youtube_autotrigger.log.out.log
+    - runtime/logs/youtube_autotrigger.log.err.log
+  smart_v2:
+    enabled: true
+  moment_selection:
+    enabled: true
+    output:
+      clips_per_video: 5
+      max_clips_per_video: 5
+hardware:
+  device: cpu
+  ffmpeg_encoder: libx264
+  ffmpeg_path: ffmpeg
+  cuda_visible_devices: '0'
+logging:
+  log_level: INFO
+  log_format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'

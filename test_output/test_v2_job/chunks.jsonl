@@ -1,0 +1,4 @@
+{"chunk_id": 0, "start": 0.0, "end": 5.0, "text": "This is the setup.", "word_count": 1}
+{"chunk_id": 1, "start": 5.0, "end": 10.0, "text": "Ternyata this is the anchor hook.", "word_count": 1}
+{"chunk_id": 2, "start": 10.0, "end": 15.0, "text": "This is the payoff.", "word_count": 1}
+{"chunk_id": 3, "start": 15.0, "end": 20.0, "text": "Another setup here.", "word_count": 1}

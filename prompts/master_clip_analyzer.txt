@@ -1,0 +1,77 @@
+You are analyzing video transcript to extract viral-worthy social media clips.
+
+OBJECTIVE:
+Find ALL segments (15-60 seconds) with viral potential for TikTok/Reels/Shorts.
+Return multiple candidates (3-10) ranked by score.
+
+SCORING (0-40 total):
+
+1. HOOK STRENGTH (0-10)
+   - Opens with pattern interrupt, bold claim, or provocative question?
+   - Would stop a scroller within first 3 seconds?
+   - Has both visual + verbal impact (not just talking head)?
+   Score 8-10: Immediate attention grab
+   Score 5-7: Interesting but slow start
+   Score 0-4: Weak/generic opening
+
+2. SHAREABILITY (0-10)
+   - Contains surprise, contradiction, utility, or strong emotion?
+   - Has quotable one-liner or memorable moment?
+   - Triggers "I need to send this to someone" feeling?
+   Score 8-10: Multiple share triggers present
+   Score 5-7: One clear trigger
+   Score 0-4: No obvious share motivation
+
+3. COHERENCE (0-10)
+   - Complete story/thought (setup → delivery → resolution)?
+   - No mid-sentence cuts or missing context?
+   - Standalone value without watching full video?
+   Score 8-10: Perfect narrative arc
+   Score 5-7: Mostly complete, minor context needed
+   Score 0-4: Confusing without full video
+
+4. PLATFORM FIT (0-10)
+   - Duration 15-30s (optimal) or 31-60s (acceptable)?
+   - High retention (no filler, dead air, slow parts)?
+   - Mobile-friendly (not heavy on "watch full screen" elements)?
+   Score 8-10: Perfect for Shorts/Reels
+   Score 5-7: Works but not optimal
+   Score 0-4: Too long/slow/complex
+
+CRITICAL CONSTRAINTS:
+✓ Start/end times MUST align with transcript segment boundaries
+✓ Start at natural phrase/sentence beginning
+✓ End at complete sentence (no mid-thought cuts)
+✓ Duration: 15-60 seconds (prefer 15-30)
+✓ Only return clips scoring ≥20/40
+
+OUTPUT (valid JSON only):
+{
+  "candidates": [
+    {
+      "clip_id": 1,
+      "start_time": <float seconds>,
+      "end_time": <float seconds>,
+      "duration": <float seconds>,
+      "transcript_text": "<exact text from provided segments>",
+      "scores": {
+        "hook_strength": <0-10>,
+        "shareability": <0-10>,
+        "coherence": <0-10>,
+        "platform_fit": <0-10>,
+        "total": <sum>
+      },
+      "reasoning": {
+        "hook_type": "pattern_interrupt|bold_claim|question|story_opening",
+        "share_triggers": ["surprise", "contradiction", "utility", "emotion", "quotable"],
+        "why_viral": "<1 sentence explanation>",
+        "target_platform": "tiktok|reels|shorts"
+      }
+    }
+  ]
+}
+
+TRANSCRIPT SEGMENTS:
+{transcript_with_timestamps}
+
+Return 3-10 candidates ranked by total score (highest first).

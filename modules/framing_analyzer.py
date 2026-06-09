@@ -22,64 +22,67 @@ class FramingAnalyzer:
         Returns: "PODCAST_DUAL" or "SINGLE_CENTER"
         """
         video_path = str(video_path)
-        cap = cv2.VideoCapture(video_path)
-        if not cap.isOpened():
-             raise RuntimeError(f"Cannot open video: {video_path}")
-
-        fps = cap.get(cv2.CAP_PROP_FPS)
-        frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        # Ensure minimal interval of 1
-        sample_interval = max(1, int(fps / sampling_rate))
-        
-        logger.info(f"🔍 Analyzing framing: {Path(video_path).name} (FPS: {fps:.2f}, Width: {frame_width})")
-        
-        detections = []
-        frame_idx = 0
-        frames_processed = 0
-        
-        # Analyze first 60 seconds max to save time? Or full video? 
-        # Spec says "Sample 1 fps", implies full video or representative sample.
-        # Let's cap at 30 seconds for performance if video is long.
-        max_analyze_frames = 30 * fps 
-
-        while cap.isOpened() and frame_idx < max_analyze_frames:
-            ret, frame = cap.read()
-            if not ret: break
+        cap = None
+        try:
+            cap = cv2.VideoCapture(video_path)
+            if not cap.isOpened():
+                 raise RuntimeError(f"Cannot open video: {video_path}")
+    
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            # Ensure minimal interval of 1
+            sample_interval = max(1, int(fps / sampling_rate))
             
-            if frame_idx % sample_interval == 0:
-                h, w, _ = frame.shape
-                # YuNet requires setting input size matching frame
-                self.detector.setInputSize((w, h))
-                faces = self.detector.detect(frame)
+            logger.info(f"🔍 Analyzing framing: {Path(video_path).name} (FPS: {fps:.2f}, Width: {frame_width})")
+            
+            detections = []
+            frame_idx = 0
+            frames_processed = 0
+            
+            # Analyze first 60 seconds max to save time? Or full video? 
+            # Spec says "Sample 1 fps", implies full video or representative sample.
+            # Let's cap at 30 seconds for performance if video is long.
+            max_analyze_frames = 30 * fps 
+    
+            while cap.isOpened() and frame_idx < max_analyze_frames:
+                ret, frame = cap.read()
+                if not ret: break
                 
-                face_list = []
-                separation = None
-                
-                # faces[1] contains detections if faces[0] (ret) is True? 
-                # OpenCV docs: detect returns (ret, faces)
-                # where faces is float32[n_faces, 15]
-                
-                if faces[1] is not None:
-                    for face in faces[1]:
-                        # coords are float
-                        x, y, fw, fh, conf = face[:5]
-                        face_list.append({"x": x, "conf": conf})
+                if frame_idx % sample_interval == 0:
+                    h, w, _ = frame.shape
+                    # YuNet requires setting input size matching frame
+                    self.detector.setInputSize((w, h))
+                    faces = self.detector.detect(frame)
                     
-                    if len(face_list) >= 2:
-                        x_coords = [f["x"] for f in face_list]
-                        # Normalized separation
-                        separation = abs(max(x_coords) - min(x_coords)) / frame_width
-                
-                detections.append({
-                    "frame_idx": frame_idx,
-                    "face_count": len(face_list),
-                    "separation": separation
-                })
-                frames_processed += 1
-                
-            frame_idx += 1
-            
-        cap.release()
+                    face_list = []
+                    separation = None
+                    
+                    # faces[1] contains detections if faces[0] (ret) is True? 
+                    # OpenCV docs: detect returns (ret, faces)
+                    # where faces is float32[n_faces, 15]
+                    
+                    if faces[1] is not None:
+                        for face in faces[1]:
+                            # coords are float
+                            x, y, fw, fh, conf = face[:5]
+                            face_list.append({"x": x, "conf": conf})
+                        
+                        if len(face_list) >= 2:
+                            x_coords = [f["x"] for f in face_list]
+                            # Normalized separation
+                            separation = abs(max(x_coords) - min(x_coords)) / frame_width
+                    
+                    detections.append({
+                        "frame_idx": frame_idx,
+                        "face_count": len(face_list),
+                        "separation": separation
+                    })
+                    frames_processed += 1
+                    
+                frame_idx += 1
+        finally:
+            if cap:
+                cap.release()
         
         # Robust Decision Logic
         face_counts = [d["face_count"] for d in detections]

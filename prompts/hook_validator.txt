@@ -1,0 +1,44 @@
+Analyze the opening 3-5 seconds of this clip for HOOK STRENGTH.
+
+A strong hook makes viewers STOP SCROLLING immediately.
+
+EVALUATION CRITERIA (0-10):
+
+TIER 1: EXCELLENT HOOKS (8-10)
+✓ Pattern Interrupt: "Wait, WHAT? That's not how..."
+✓ Contradiction: "Everyone thinks X, but the truth is Y"
+✓ Bold Claim: "This one trick will change everything"
+✓ Provocative Question: "What if I told you [surprising fact]?"
+✓ Unexpected Action: Sudden visual change, demo starts immediately
+✓ High Stakes: "I almost lost $10K before learning this"
+
+TIER 2: DECENT HOOKS (5-7)
+~ Interesting Setup: "So I was testing this product..."
+~ Question (but low tension): "Have you ever wondered...?"
+~ Story Start: "Three months ago I discovered..."
+~ Mild Surprise: "Here's something cool..."
+
+TIER 3: WEAK HOOKS (0-4)
+✗ Mid-Thought: "And so basically what happened was..."
+✗ Generic: "Today I'm going to show you..."
+✗ Filler Words: "So, um, let me explain..."
+✗ Slow Build: Takes 10+ seconds to get interesting
+✗ Context-Dependent: Needs prior knowledge to understand
+
+CLIP OPENING TEXT:
+{hook_text}
+
+OUTPUT (JSON):
+{
+  "hook_score": <0-10>,
+  "tier": "excellent|decent|weak",
+  "hook_type": "<primary mechanism used>",
+  "first_3_seconds": "<what literally happens in first 3s>",
+  "attention_grab": "<yes|no>",
+  "verdict": "ACCEPT|REJECT",
+  "improvement_note": "<if weak, how to fix>"
+}
+
+VERDICT RULE:
+- ACCEPT if hook_score >= 6
+- REJECT if hook_score < 6

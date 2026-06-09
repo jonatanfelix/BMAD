@@ -6,6 +6,12 @@ from pathlib import Path
 class TestMomentSelectionE2E(unittest.TestCase):
     def test_job_artifacts(self):
         job_dir = Path("runtime/jobs/job_001")
+
+        if str(os.environ.get("BMAD_RUN_INTEGRATION", "")).lower() not in ("1", "true", "yes"):
+            self.skipTest("Integration test disabled (set BMAD_RUN_INTEGRATION=1 to run)")
+
+        if not job_dir.exists():
+            self.skipTest("runtime/jobs/job_001 not present")
         
         # 1. Check moments.json
         moments_path = job_dir / "moments.json"

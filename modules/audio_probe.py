@@ -105,7 +105,7 @@ class AudioProbe:
                     rms_right.append(val)
 
         if not rms_left or not rms_right:
-            logger.warning("⚠️ Probe: No valid RMS data extracted.")
+            logger.warning("⚠️ Probe: No valid RMS data extracted (possibly mono audio).")
             return {'audio_spatial': False, 'dominant_side': 'none', 'confidence': 0.0}
 
         # Align lengths

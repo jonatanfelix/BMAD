@@ -27,9 +27,20 @@ def extract_audio(input_path, output_audio_path, sample_rate=16000):
     ]
     
     logger.info(f"🔊 Extracting audio: {input_path} -> {output_audio_path}")
+    
+    from .ffmpeg_utils import run_ffmpeg_with_progress, get_video_duration
+
     try:
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        # Get duration for progress metric
+        duration = get_video_duration(str(input_path))
+        
+        run_ffmpeg_with_progress(
+            cmd,
+            expected_duration=duration,
+            progress_callback=lambda p: logger.info(f"   Extracting: {p:.0f}%"),
+            logger_instance=logger
+        )
         logger.info("✅ Audio extracted successfully")
     except subprocess.CalledProcessError as e:
-        error_msg = e.stderr.decode() if e.stderr else "Unknown FFmpeg error"
-        raise RuntimeError(f"FFmpeg audio extraction failed: {error_msg}")
+        # Error is already logged by run_ffmpeg_with_progress but we re-raise for caller handling
+        raise RuntimeError(f"FFmpeg audio extraction failed: {e.output}")

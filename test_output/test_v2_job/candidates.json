@@ -1,0 +1,16 @@
+[
+  {
+    "start": 0.0,
+    "end": 20.0,
+    "text": "This is the setup. Ternyata this is the anchor hook. This is the payoff. Another setup here.",
+    "duration": 20.0,
+    "chunk_ids": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "anchor_chunk_id": 1,
+    "topic_id": 0
+  }
+]

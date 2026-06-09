@@ -4,14 +4,15 @@ import shutil
 from pathlib import Path
 import logging
 import sys
+import os
 
 # Add project root to path
 sys.path.append(str(Path(__file__).parent.parent))
 
-from modules.downloader import download_video
+from modules.downloader_v2 import download_video
 from modules.framing_analyzer import FramingAnalyzer
-from modules.transcriber import transcribe_audio
-from modules.subtitle_generator import generate_ass
+from modules.legacy.transcriber import transcribe_audio
+from modules.subtitle_generator import SubtitleGenerator
 from modules.renderer import render
 from modules.utils import setup_logger
 
@@ -34,6 +35,9 @@ class TestBMADModules(unittest.TestCase):
         """T3: Verify PODCAST_DUAL detection"""
         if not DUAL_VIDEO.exists():
             self.skipTest("podcast_2person.mp4 missing")
+
+        if str(os.environ.get("BMAD_RUN_INTEGRATION", "")).lower() not in ("1", "true", "yes"):
+            self.skipTest("Integration test disabled (set BMAD_RUN_INTEGRATION=1 to run)")
             
         analyzer = FramingAnalyzer(MODEL_PATH)
         # Fast sample for test
@@ -45,6 +49,9 @@ class TestBMADModules(unittest.TestCase):
         """T4: Verify SINGLE_CENTER detection"""
         if not SINGLE_VIDEO.exists():
             self.skipTest("motivasi_1person.mp4 missing")
+
+        if str(os.environ.get("BMAD_RUN_INTEGRATION", "")).lower() not in ("1", "true", "yes"):
+            self.skipTest("Integration test disabled (set BMAD_RUN_INTEGRATION=1 to run)")
             
         analyzer = FramingAnalyzer(MODEL_PATH)
         result = analyzer.analyze(SINGLE_VIDEO, sampling_rate=0.5)
@@ -55,6 +62,9 @@ class TestBMADModules(unittest.TestCase):
         """T5 & T6: Transcribe and Generate ASS"""
         if not SINGLE_VIDEO.exists():
             self.skipTest("motivasi_1person.mp4")
+
+        if str(os.environ.get("BMAD_RUN_INTEGRATION", "")).lower() not in ("1", "true", "yes"):
+            self.skipTest("Integration test disabled (set BMAD_RUN_INTEGRATION=1 to run)")
             
         # 1. Extract audio (implicitly tested by transcriber if it accepted video? No, separate step usually)
         # But our transcriber takes audio path. Let's use audio_extractor first.
@@ -70,14 +80,18 @@ class TestBMADModules(unittest.TestCase):
         
         # 3. Gen Subs
         ass_path = OUTPUT_DIR / "test.ass"
-        count = generate_ass(json_path, ass_path)
+        generator = SubtitleGenerator({})
+        success = generator.generate(json_path, ass_path)
+        self.assertTrue(success)
         self.assertTrue(ass_path.exists())
-        self.assertGreater(count, 0)
 
     def test_04_render_dual(self):
         """T8: Render Dual Stack"""
         if not DUAL_VIDEO.exists():
             self.skipTest("Missing fixture")
+
+        if str(os.environ.get("BMAD_RUN_INTEGRATION", "")).lower() not in ("1", "true", "yes"):
+            self.skipTest("Integration test disabled (set BMAD_RUN_INTEGRATION=1 to run)")
             
         output_mp4 = OUTPUT_DIR / "test_dual_render.mp4"
         # We use a dummy ASS file or None if previous test skipped

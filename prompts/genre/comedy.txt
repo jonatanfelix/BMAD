@@ -1,0 +1,67 @@
+GENRE-SPECIFIC GUIDANCE: COMEDY / STAND-UP
+
+═══════════════════════════════════════════════════════════════
+TARGET DURATION: 20-40 seconds (optimal) | Max 50 seconds
+═══════════════════════════════════════════════════════════════
+
+TECHNICAL CLIPPING RULES (Research-Backed 2025):
+
+1. SETUP-TO-PUNCHLINE RATIO:
+   - Gap between setup (premise) and punchline MUST be <7 seconds
+   - If comedian takes long pause, COMPRESS the pause (don't break rhythm)
+   - "Rasio Emas": 1 laugh moment every 15 seconds (laugh density target)
+
+2. DYNAMIC PADDING:
+   - PRE-ROLL BUFFER: 10-15 seconds BEFORE the punchline
+     → Capture the FULL PREMISE/SETUP (setup is the KEY to comedy)
+     → Without setup, the punchline has ZERO impact
+   - POST-ROLL BUFFER: 2-3 seconds AFTER the punchline
+     → MUST capture "ekor tawa" (laughter tail) or comedian's reaction face
+     → This provides SOCIAL VALIDATION (viewers see others laughing = funnier)
+   - TRIM dead air to <1s after laughter ends to trigger loop
+
+3. 2-SECOND CLIFF RULE:
+   ❌ NEVER start with: "Jadi guys...", "Oke...", "Nah gini..."
+   ✅ START with: The premise itself, a question, or a shocking statement
+   Example: "Gue pernah ditolak cewek gara-gara..." (immediate engagement)
+
+═══════════════════════════════════════════════════════════════
+
+🇮🇩 INDONESIAN COMEDY VIRAL TRIGGERS:
+
+PRIORITIZE clips containing:
+✓ "Observational comedy" — Everyday Indonesian life humor ("Pernah ga sih lo...")
+✓ "Self-deprecating" — Making fun of themselves (very relatable in Indo)
+✓ "Receh" / "Garing tapi lucu" — Corny/dad jokes (massive shareability)
+✓ Code-switching humor — Mixing Bahasa + English for comedic effect
+✓ Cultural references — Indonesian-specific situations (macet, ojol, warteg)
+✓ Physical comedy — Exaggerated reactions, facial expressions
+
+AVOID clipping:
+✗ Dark humor without context (may need setup from before)
+✗ Inside jokes that require knowing the show/guest
+✗ Joke setups without their punchlines
+✗ Mid-punchline cuts (destroys the comedic timing)
+
+═══════════════════════════════════════════════════════════════
+
+HOOK PATTERNS FOR COMEDY:
+1. "Lu tau ga kenapa [situasi absurd]?" (Curiosity Gap)
+2. "POV: Lo lagi [relatable situation]..." (Relatability)
+3. "Gue baru aja [embarrassing action]..." (Self-deprecating)
+4. Direct punchline first, then explain (Reverse Setup)
+
+SCORING ADJUSTMENTS FOR COMEDY:
+- Hook Strength: Must setup curiosity or immediate laugh impulse
+- Shareability: "Relate banget" + "Receh" = high DM share potential
+- Coherence: FULL setup-to-punchline arc is MANDATORY
+  → Punchline without setup = 0 coherence (REJECT)
+  → Setup without punchline = 0 coherence (REJECT)
+- Platform Fit: 20-40s sweet spot, penalize >50s for comedy
+
+═══════════════════════════════════════════════════════════════
+
+CAPTION/VISUAL NOTES:
+- Subtitle punchline MUST appear 0.1s BEFORE audio for cognitive impact
+- Highlight "kata kunci lucu" in Yellow (#FFD700) or Cyan (#00FFFF)
+- Font: Bold Sans-Serif (Montserrat/The Bold Font) for max readability
