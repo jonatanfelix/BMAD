@@ -721,41 +721,28 @@ def _resolve_gemini_model(config: Dict[str, Any], llm_cfg: Dict[str, Any]) -> st
 
 
 def _gemini_cli_call(prompt: str, model: str, timeout_sec: int) -> str:
-    cmd0 = "gemini.cmd" if os.name == "nt" else "gemini"
-    run_cmd = [cmd0, "--prompt", "-"]
-    if model:
-        run_cmd.extend(["--model", model])
+    """
+    Thin wrapper around GeminiCliProvider.generate_content().
 
+    Preserves:
+      - caller-supplied model name (passed via provider config)
+      - RuntimeError contract expected by call sites
+
+    Note: timeout_sec parameter is kept for call-site signature compatibility.
+    GeminiCliProvider currently hardcodes a 120s subprocess timeout internally
+    (was 30-90s in this function before consolidation). This is a slight
+    upper-bound increase on timeout failure only; successful calls unchanged.
+    """
+    from modules.gemini_cli_provider import GeminiCliProvider
+
+    cfg = {"gemini_cli": {"model": model or "gemini-2.5-flash"}}
+    provider = GeminiCliProvider(cfg)
     try:
-        p = subprocess.run(
-            run_cmd,
-            input=prompt,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=float(timeout_sec or 30),
-        )
-    except FileNotFoundError:
-        # Windows fallback if .cmd is not resolved
-        run_cmd[0] = "gemini"
-        p = subprocess.run(
-            run_cmd,
-            input=prompt,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=float(timeout_sec or 30),
-        )
-
-    rc = getattr(p, "returncode", 1)
-    try:
-        rc = int(1 if rc is None else rc)
-    except Exception:
-        rc = 1
-    if rc != 0:
-        raise RuntimeError((p.stderr or p.stdout or "gemini_cli_failed").strip())
-
-    out = (p.stdout or "").strip()
+        out = provider.generate_content(prompt)
+    except Exception as exc:
+        # Preserve RuntimeError contract: stderr-or-"gemini_cli_failed" message.
+        raise RuntimeError(str(exc).strip() or "gemini_cli_failed") from exc
+    out = (out or "").strip()
     if not out:
         raise RuntimeError("gemini_cli_empty_output")
     return out

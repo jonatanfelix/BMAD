@@ -116,38 +116,19 @@ def _seo_llm_json_call(provider_name: str, model_name: str, prompt: str, timeout
     if provider_key == "9router":
         return _9router_seo_call(prompt, model=model_key or "gaspol", timeout_sec=timeout_sec)
 
-    cmd0 = "gemini.cmd" if os.name == "nt" else "gemini"
-    run_cmd = [cmd0, "--prompt", "-"]
-    if model_key:
-        run_cmd.extend(["--model", model_key])
+    # Gemini CLI fallback: delegate to shared provider.
+    # Preserves caller-supplied model name + RuntimeError contract.
+    # Note: timeout_sec parameter kept for call-site signature compatibility;
+    # GeminiCliProvider hardcodes a 120s subprocess timeout internally (was
+    # 120s default here too, so behaviorally equivalent for the SEO caller).
+    from modules.gemini_cli_provider import GeminiCliProvider
+    cfg = {"gemini_cli": {"model": model_key or "gemini-2.5-flash"}}
+    provider = GeminiCliProvider(cfg)
     try:
-        p = subprocess.run(
-            run_cmd,
-            input=prompt,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=float(timeout_sec or 120),
-        )
-    except FileNotFoundError:
-        run_cmd[0] = "gemini"
-        p = subprocess.run(
-            run_cmd,
-            input=prompt,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=float(timeout_sec or 120),
-        )
-    rc = getattr(p, "returncode", 1)
-    try:
-        rc = 1 if rc is None else int(rc)
-    except Exception:
-        rc = 1
-    if rc != 0:
-        raise RuntimeError((p.stderr or p.stdout or "gemini_cli_failed").strip())
-    raw = (p.stdout or "").strip()
-    return _safe_json_object(raw)
+        raw = provider.generate_content(prompt)
+    except Exception as exc:
+        raise RuntimeError(str(exc).strip() or "gemini_cli_failed") from exc
+    return _safe_json_object((raw or "").strip())
 
 
 def _build_generator_prompt(
