@@ -393,7 +393,6 @@ Transcript excerpt: {transcript_excerpt[:1200]}
             })
             
         moments_path = self.job_dir / "moments.json"
-        moments_path = self.job_dir / "moments.json"
         with open(moments_path, 'w', encoding='utf-8') as f:
             json.dump({
                 "method": "smart_v2",
