@@ -114,3 +114,19 @@ yarn.lock
 *.pyc
 *.pyo
 *.class
+
+# Local Python venv (Linux, created on this machine)
+venv_linux/
+
+# Hermes Agent session state (per-machine, per-profile)
+.hermes/
+
+# Bundled Windows ffmpeg/ffprobe binaries (huge; install via package manager instead)
+tools/
+
+# Local Windows trigger / wrapper scripts (hardcoded D:\BMAD paths, machine-specific)
+trigger_server.py
+_run_bg.py
+_trigger_scan.py
+_wrapper_run.py
+_go.bat
