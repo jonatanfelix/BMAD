@@ -385,6 +385,28 @@ drama_debate:
 # GLOBAL SETTINGS (Apply to all niches)
 # ========================================
 
+# Hook score thresholds (config-driven, per-niche override layer)
+# Used by modules/hook_scorer_v8.py: _load_niche_thresholds(niche)
+# Layering: hardcoded default (75/50/30/5/5/30) → _default block → per-niche block
+# null in YAML = inherit from the next level up.
+# Per-niche values are deferred until calibration batch run (separate task).
+niche_smart_v2:
+  hook_score_thresholds:
+    _default:  # applies when niche not listed
+      strong: 75
+      moderate: 50
+      weak: 30
+      resample_threshold: 5
+      ambiguity_threshold: 5
+      fallback: 30
+    podcast:  # example per-niche override (deferred until calibration runs)
+      strong: null  # null = inherit from _default
+      moderate: null
+      weak: null
+      resample_threshold: null
+      ambiguity_threshold: null
+      fallback: null
+
 global:
   # Language detection (Indonesian + English mix)
   language:

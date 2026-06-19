@@ -25,6 +25,8 @@ import json
 import logging
 import re
 import os
+import statistics
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -88,6 +90,110 @@ DIMENSION_WEIGHTS = {
     "narrative_opening": 1.5,
 }
 TOTAL_WEIGHT = sum(DIMENSION_WEIGHTS.values())  # 17.0
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Niche Threshold Loader (config-driven with hardcoded fallback)
+# ──────────────────────────────────────────────────────────────────────
+
+DEFAULT_NICHE_THRESHOLDS: Dict[str, float] = {
+    "strong": 75.0,
+    "moderate": 50.0,
+    "weak": 30.0,
+    "resample_threshold": 5.0,
+    "ambiguity_threshold": 5.0,
+    "fallback": 30.0,
+}
+
+_NICHE_THRESHOLDS_CACHE: Dict[str, Dict[str, float]] = {}
+
+_NICHE_CONFIG_PATH = Path(__file__).parent.parent / "config" / "niches_indonesia.yaml"
+
+
+def _load_niche_thresholds(niche: str) -> Dict[str, float]:
+    """Load hook score thresholds for given niche from config.
+
+    Path: config/niches_indonesia.yaml → niche_smart_v2.hook_score_thresholds
+    Returns: dict with keys: strong, moderate, weak, resample_threshold,
+             ambiguity_threshold, fallback
+    Falls back to DEFAULT_NICHE_THRESHOLDS if missing or malformed.
+    Cached per-niche in module-level dict to avoid repeated file reads.
+    Null values in YAML inherit from the next-level default.
+    """
+    if niche in _NICHE_THRESHOLDS_CACHE:
+        return _NICHE_THRESHOLDS_CACHE[niche]
+
+    # Start with hardcoded defaults
+    thresholds = dict(DEFAULT_NICHE_THRESHOLDS)
+
+    if not _NICHE_CONFIG_PATH.exists():
+        logger.warning(
+            f"[V8_SCORER] Niche config not found: {_NICHE_CONFIG_PATH}. "
+            f"Using hardcoded defaults for niche={niche}."
+        )
+        _NICHE_THRESHOLDS_CACHE[niche] = thresholds
+        return thresholds
+
+    try:
+        import yaml
+        with open(_NICHE_CONFIG_PATH, "r", encoding="utf-8") as f:
+            raw = yaml.safe_load(f)
+    except Exception as e:
+        logger.error(
+            f"[V8_SCORER] Failed to parse {_NICHE_CONFIG_PATH}: {e}. "
+            f"Using hardcoded defaults for niche={niche}."
+        )
+        _NICHE_THRESHOLDS_CACHE[niche] = thresholds
+        return thresholds
+
+    if not isinstance(raw, dict):
+        logger.error(
+            f"[V8_SCORER] {_NICHE_CONFIG_PATH} root is not a dict. "
+            f"Using hardcoded defaults for niche={niche}."
+        )
+        _NICHE_THRESHOLDS_CACHE[niche] = thresholds
+        return thresholds
+
+    nsv2 = raw.get("niche_smart_v2")
+    if not isinstance(nsv2, dict):
+        logger.info(
+            f"[V8_SCORER] No niche_smart_v2 block in config. "
+            f"Using hardcoded defaults for niche={niche}."
+        )
+        _NICHE_THRESHOLDS_CACHE[niche] = thresholds
+        return thresholds
+
+    block = nsv2.get("hook_score_thresholds")
+    if not isinstance(block, dict):
+        logger.info(
+            f"[V8_SCORER] No hook_score_thresholds in niche_smart_v2. "
+            f"Using hardcoded defaults for niche={niche}."
+        )
+        _NICHE_THRESHOLDS_CACHE[niche] = thresholds
+        return thresholds
+
+    def _apply_overrides(overrides: dict, source: str) -> None:
+        if not isinstance(overrides, dict):
+            return
+        for key in thresholds:
+            val = overrides.get(key)
+            if val is None:
+                continue
+            try:
+                thresholds[key] = float(val)
+            except (TypeError, ValueError):
+                logger.warning(
+                    f"[V8_SCORER] Invalid {source} value for {key}={val!r}; "
+                    f"keep {thresholds[key]}"
+                )
+
+    # Layer 1: apply _default overrides (null falls through to hardcoded)
+    _apply_overrides(block.get("_default", {}), source=f"_default for {niche}")
+    # Layer 2: apply per-niche overrides (null falls through to _default → hardcoded)
+    _apply_overrides(block.get(niche, {}), source=f"{niche}")
+
+    _NICHE_THRESHOLDS_CACHE[niche] = thresholds
+    return thresholds
 
 
 def _clean_text(text: str) -> str:
@@ -183,7 +289,12 @@ def _call_9router(system: str, user: str, model: str = "flash",
                   temperature: float = 0.1, max_tokens: int = 600,
                   timeout: int = 30) -> str:
     """Call 9Router for LLM scoring."""
-    api_key = os.environ.get("NINEROUTER_API_KEY") or "***REMOVED***"
+    api_key = os.environ.get("NINEROUTER_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "NINEROUTER_API_KEY not set. "
+            "Set it in env or .env file. Do not hardcode."
+        )
 
     try:
         r = requests.post(
@@ -452,10 +563,12 @@ def score_hook_window_scan(
         logger.debug(f"[V8_SCORER] Clip {clip_idx}: {len(all_sentences)} sentences → "
                      f"{len(candidates_list)} after anti-pattern filter")
 
-        # ── Step 4: Heuristic pre-score + select top 3 ──
+        # ── Step 4a: Heuristic pre-score → rank all → select top K=5 (was 3) ──
         scored = [(s, _compute_heuristic_pre_score(s)) for s in candidates_list]
         scored.sort(key=lambda x: x[1], reverse=True)
-        top_candidates = scored[:3]  # Top 3 only for cost + speed
+        TOP_K = 5
+        # Edge case: K=5 but fewer candidates available → reduce K to len(candidates)
+        top_candidates = scored[:TOP_K] if len(scored) >= TOP_K else scored
 
         # ── Step 5: Detect language ──
         language = _detect_language(transcript_text)
@@ -463,8 +576,19 @@ def score_hook_window_scan(
         # ── Step 6: LLM score each top candidate ──
         model = llm_config.get("model", "flash") if isinstance(llm_config, dict) else "flash"
         timeout = int(llm_config.get("timeout_sec", 30) or 30) if isinstance(llm_config, dict) else 30
-        resample_threshold = llm_config.get("resample_threshold", 5) if isinstance(llm_config, dict) else 5
-        ambiguity_threshold = llm_config.get("ambiguity_threshold", 5) if isinstance(llm_config, dict) else 5
+
+        # Load niche-specific thresholds (config-driven with hardcoded fallback)
+        niche_thresholds = _load_niche_thresholds(niche)
+        resample_threshold = (
+            llm_config.get("resample_threshold", niche_thresholds["resample_threshold"])
+            if isinstance(llm_config, dict)
+            else niche_thresholds["resample_threshold"]
+        )
+        ambiguity_threshold = (
+            llm_config.get("ambiguity_threshold", niche_thresholds["ambiguity_threshold"])
+            if isinstance(llm_config, dict)
+            else niche_thresholds["ambiguity_threshold"]
+        )
         resample_count = llm_config.get("resample_count", 2) if isinstance(llm_config, dict) else 2
 
         scoring_phase = "single"
@@ -472,6 +596,9 @@ def score_hook_window_scan(
         too_close_candidates = []
         scored_results = []  # (sentence, composite, dimensions, llm_result, candidate_info)
         skipped_candidates = []  # Track what was discarded for transparency
+
+        # Track LLM call count for 8 LLM call/clip hard cap (Issue #2)
+        llm_call_count = 0
 
         for i, (sentence, heuristic) in enumerate(top_candidates):
             # Build context: sentence index in original list
@@ -490,6 +617,7 @@ def score_hook_window_scan(
                 model=model,
                 timeout=timeout,
             )
+            llm_call_count += 1
 
             candidate_info = {
                 "sentence": sentence[:80],
@@ -516,48 +644,110 @@ def score_hook_window_scan(
                 "candidate_info": candidate_info,
             })
 
-        # ── Step 6b: Adaptive resampling if top-2 are close ──
+        # ── Step 6b: Variance-based adaptive resampling (Issue #2) ──
+        # Replaces fixed top-2 gap-based resample with stddev-bucketed decision.
+        # Bucket boundaries: stddev < 8 (TIGHT) → rescore top-3 with +1 sample each
+        #                   8 ≤ stddev < 15 (MODERATE) → rescore top-1 with +2 samples
+        #                   stddev ≥ 15 (CLEAR) → no resample
+        # Hard cap: max 8 LLM calls per clip (5 first pass + 3 tight resample = 8).
+        MAX_LLM_CALLS_PER_CLIP = 8
+
         if scored_results:
+            scored_results.sort(key=lambda x: x["score"], reverse=True)
+            scores_only = [r["score"] for r in scored_results]
+            # stddev with 1 sample → undefined, treat as tight cluster (0.0)
+            score_stddev = statistics.pstdev(scores_only) if len(scores_only) >= 2 else 0.0
+
+            top1 = scored_results[0]
+            top2 = scored_results[1] if len(scored_results) > 1 else None
+            top3 = scored_results[2] if len(scored_results) > 2 else None
+            top2_gap = top1["score"] - top2["score"] if top2 else 0.0
+            scoring_phase = "single"
+
+            logger.debug(
+                f"[V8_SCORER] Clip {clip_idx}: stddev={score_stddev:.2f} "
+                f"over {len(scored_results)} candidates"
+            )
+
+            def _build_ctx_for_sentence(sent: str) -> str:
+                try:
+                    s_idx = candidates_list.index(sent)
+                    ctx_b = " ".join(candidates_list[max(0, s_idx - 2):s_idx])
+                    ctx_a = " ".join(candidates_list[s_idx + 1:s_idx + 3])
+                    return f"{ctx_b} ... {ctx_a}"
+                except (ValueError, IndexError):
+                    return ""
+
+            # ── Step 4d: stddev-bucketed decision ──
+            if score_stddev < 8.0 and top3 is not None:
+                # TIGHT cluster: rescore top-3 with 1 extra sample each → mean
+                resample_extra = 1
+                needed_calls = 3 * resample_extra
+                if llm_call_count + needed_calls > MAX_LLM_CALLS_PER_CLIP:
+                    logger.warning(
+                        f"[V8_SCORER] Clip {clip_idx}: LLM cap would exceed "
+                        f"({llm_call_count}+{needed_calls}>{MAX_LLM_CALLS_PER_CLIP}); "
+                        f"skip tight resample"
+                    )
+                else:
+                    for cand in [top1, top2, top3]:
+                        cand["scores"] = [cand["score"]]
+                        ctx = _build_ctx_for_sentence(cand["sentence"])
+                        new_result = _score_single_sentence(
+                            sentence=cand["sentence"],
+                            context=ctx, language=language,
+                            model=model, timeout=timeout,
+                        )
+                        llm_call_count += 1
+                        if new_result:
+                            cand["scores"].append(_compute_composite_score(new_result))
+                    top1["score"] = statistics.mean(top1["scores"])
+                    top2["score"] = statistics.mean(top2["scores"])
+                    top3["score"] = statistics.mean(top3["scores"])
+                    scoring_phase = "resampled_tight"
+            elif score_stddev < 15.0:
+                # MODERATE: rescore top-1 (winner confirm) with 2 extra samples → mean
+                resample_extra = 2
+                needed_calls = resample_extra
+                if llm_call_count + needed_calls > MAX_LLM_CALLS_PER_CLIP:
+                    logger.warning(
+                        f"[V8_SCORER] Clip {clip_idx}: LLM cap would exceed "
+                        f"({llm_call_count}+{needed_calls}>{MAX_LLM_CALLS_PER_CLIP}); "
+                        f"skip moderate resample"
+                    )
+                else:
+                    top1["scores"] = [top1["score"]]
+                    ctx = _build_ctx_for_sentence(top1["sentence"])
+                    for _ in range(resample_extra):
+                        new_result = _score_single_sentence(
+                            sentence=top1["sentence"],
+                            context=ctx, language=language,
+                            model=model, timeout=timeout,
+                        )
+                        llm_call_count += 1
+                        if new_result:
+                            top1["scores"].append(_compute_composite_score(new_result))
+                    top1["score"] = statistics.mean(top1["scores"])
+                    scoring_phase = "resampled_moderate"
+            else:
+                # stddev >= 15: CLEAR winner, no resample
+                scoring_phase = "clear_winner"
+
+            # ── Post-resample: re-sort and re-evaluate top-2 gap ──
             scored_results.sort(key=lambda x: x["score"], reverse=True)
             top1 = scored_results[0]
             top2 = scored_results[1] if len(scored_results) > 1 else None
             top2_gap = top1["score"] - top2["score"] if top2 else 0.0
-            scoring_phase = "single"
 
-            if top2 and top2_gap < resample_threshold:
-                # Phase 2: resample top-2
-                import statistics as _st
-                for candidate_obj in [top1, top2]:
-                    candidate_obj["scores"] = [candidate_obj["score"]]
-                    for _ in range(resample_count):
-                        try:
-                            s_idx = candidates_list.index(candidate_obj["sentence"])
-                            ctx_b = " ".join(candidates_list[max(0, s_idx - 2):s_idx])
-                            ctx_a = " ".join(candidates_list[s_idx + 1:s_idx + 3])
-                            ctx = f"{ctx_b} ... {ctx_a}"
-                        except (ValueError, IndexError):
-                            ctx = ""
-                        new_result = _score_single_sentence(
-                            sentence=candidate_obj["sentence"],
-                            context=ctx, language=language,
-                            model=model, timeout=timeout,
-                        )
-                        if new_result:
-                            candidate_obj["scores"].append(
-                                _compute_composite_score(new_result))
-
-                top1["score"] = _st.mean(top1["scores"])
-                top2["score"] = _st.mean(top2["scores"])
-                top2_gap = top1["score"] - top2["score"]
-
-                if top2_gap >= ambiguity_threshold:
-                    scoring_phase = "resampled_decided"
-                else:
-                    scoring_phase = "too_close"
-                    too_close_candidates = [
-                        {"sentence": top1["sentence"][:80], "score_v8": top1["score"]},
-                        {"sentence": top2["sentence"][:80], "score_v8": top2["score"]},
-                    ]
+            if top2 and top2_gap >= ambiguity_threshold:
+                # Decided — keep resampled_* phase tag, or stay "clear_winner" / "single"
+                pass
+            elif top2:
+                scoring_phase = "too_close"
+                too_close_candidates = [
+                    {"sentence": top1["sentence"][:80], "score_v8": top1["score"]},
+                    {"sentence": top2["sentence"][:80], "score_v8": top2["score"]},
+                ]
 
             # Populate skipped_candidates for all non-winners
             for item in scored_results:
@@ -581,18 +771,18 @@ def score_hook_window_scan(
             logger.warning(f"[V8_SCORER] Clip {clip_idx}: all LLM scores failed, falling back to first sentence")
             # Fallback: use first non-filtered sentence
             best_sentence = candidates_list[0] if candidates_list else all_sentences[0]
-            best_score = 30.0  # low default
+            best_score = niche_thresholds["fallback"]
             best_dimensions = None
             best_llm_response = None
 
-        # Verdict mapping (0-100 scale)
-        if best_score >= 75:
+        # Verdict mapping (0-100 scale, thresholds from niche config with hardcoded fallback)
+        if best_score >= niche_thresholds["strong"]:
             verdict = "strong"
             confidence = "high"
-        elif best_score >= 50:
+        elif best_score >= niche_thresholds["moderate"]:
             verdict = "moderate"
             confidence = "medium"
-        elif best_score >= 30:
+        elif best_score >= niche_thresholds["weak"]:
             verdict = "weak"
             confidence = "low"
         else:
