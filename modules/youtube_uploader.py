@@ -70,7 +70,12 @@ def _9router_seo_call(prompt: str, model: str = "gaspol", timeout_sec: int = 90)
     import requests
     import logging
     logger = logging.getLogger(__name__)
-    api_key = os.environ.get("NINEROUTER_API_KEY") or "***REMOVED***"
+    api_key = os.environ.get("NINEROUTER_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "NINEROUTER_API_KEY not set. "
+            "Set it in env or .env file. Do not hardcode."
+        )
     logger.info(f"9Router call: model={model}, prompt_len={len(prompt)}")
     try:
         r = requests.post(

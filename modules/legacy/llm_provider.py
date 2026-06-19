@@ -776,10 +776,14 @@ Return JSON array:
 class NineRouterProvider(LLMProvider):
     """9Router LLM provider using OpenAI-compatible API at local proxy."""
 
-    _HARDCODED_KEY = "***REMOVED***"
-
     def __init__(self, config: Dict = None):
-        self.api_key = os.environ.get("NINEROUTER_API_KEY") or self._HARDCODED_KEY
+        api_key = os.environ.get("NINEROUTER_API_KEY")
+        if not api_key:
+            raise RuntimeError(
+                "NINEROUTER_API_KEY not set. "
+                "Set it in env or .env file. Do not hardcode."
+            )
+        self.api_key = api_key
         self.endpoint = "http://127.0.0.1:20128/v1/chat/completions"
         self.model = "thinking"
         if config:
