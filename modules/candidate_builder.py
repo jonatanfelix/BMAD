@@ -20,12 +20,14 @@ class CandidateBuilder:
         cb = (smart_v2.get("candidate_builder") or {}) if isinstance(smart_v2.get("candidate_builder"), dict) else (cfg.get("candidate_builder") or {})
 
         # How much setup/payoff context to include around anchors
-        self.setup_count = int(cb.get("setup_count", 2) or 2)
-        self.payoff_count = int(cb.get("payoff_count", 2) or 2)
+        # Wider defaults — LLM reranker will pick exact narrative boundaries,
+        # candidate builder just provides generous material
+        self.setup_count = int(cb.get("setup_count", 6) or 6)
+        self.payoff_count = int(cb.get("payoff_count", 8) or 8)
 
         # Extra extension when boundaries look dependent/incomplete
-        self.max_left_extend = int(cb.get("max_left_extend", 3) or 3)
-        self.max_right_extend = int(cb.get("max_right_extend", 3) or 3)
+        self.max_left_extend = int(cb.get("max_left_extend", 6) or 6)
+        self.max_right_extend = int(cb.get("max_right_extend", 10) or 10)
 
         # Duration gate (single source of truth)
         contract = resolve_duration_contract(cfg)

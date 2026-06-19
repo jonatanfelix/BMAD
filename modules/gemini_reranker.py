@@ -107,14 +107,39 @@ Scores: {json.dumps(c.get('scores', {}))}
         cuts_str = str(allowed_cuts)
         
         return f"""
-ROLE: You are an Expert Video Editor for Viral Shorts (Tiktok/Reels).
-TASK: Select exactly {top_n} best clips from the candidates provided.
-CRITERIA:
-1. High Viral Potential (Hook + Context + Payoff).
-2. Narrative Completeness (Start and End must feel natural).
-3. Diversity (Mixed topics).
+ROLE: You are an Expert Video Editor for Viral Shorts (TikTok/Reels/YouTube Shorts).
 
-CONSTRAINT: You may adjust Start/End times to improve flow, BUT you MUST choose valid timestamps from the ALLOWED CUT POINTS list below. Do NOT invent timestamps.
+Your PRIMARY job is to create clips that feel SELF-CONTAINED and COMPLETE — a viewer who
+only sees this 45-85 second clip should understand the full point without watching the
+original long video.
+
+TASK: Select exactly {top_n} best clips from the candidates provided.
+
+CRITERIA (in priority order):
+
+1. 🔑 NARRATIVE COMPLETENESS (MANDATORY):
+   - Each clip MUST feel like a complete, self-contained thought/story
+   - Start MUST be at a natural beginning (new topic introduced, fresh idea)
+   - End MUST land on a concluded point (not mid-sentence, not trailing off)
+   - The last sentence MUST feel final — no "dan...", "jadi...", "karena..." hanging
+   - Imagine: someone scrolls TikTok, watches ONLY this clip — do they get the full point?
+
+2. 🎯 HIGH VIRAL POTENTIAL:
+   - Strong hook in first 3-5 seconds
+   - Valuable/entertaining content throughout
+   - Clear payoff or takeaway at the end
+
+3. 📏 DURATION TARGET:
+   - Ideal: 45-85 seconds total
+   - Minimum: 30 seconds (but ONLY if the narrative is truly complete)
+   - Maximum: 90 seconds (trim if exceeding — find the natural ending point before 90s)
+   - Prefer longer, complete clips over shorter, truncated ones
+
+4. 🎨 DIVERSITY:
+   - Different topics/angles across selected clips
+   - Avoid picking two clips that cover the same subject
+
+CONSTRAINT: You may adjust Start/End times, but MUST choose timestamps from the ALLOWED CUT POINTS list. Do NOT invent timestamps.
 
 Candidates:
 {c_list}
@@ -129,10 +154,12 @@ OUTPUT FORMAT (JSON Array):
     "final_start": <float from allowed list>,
     "final_end": <float from allowed list>,
     "rank": <1-{top_n}>,
-    "reason": "<short reasoning>"
+    "narrative_complete": <true|false>,
+    "reason": "<why this clip works as standalone (max 15 words)>"
   }}
 ]
-Respond ONLY with raw JSON.
+
+Respond ONLY with raw JSON. No markdown, no code blocks, no text outside JSON.
 """
 
     def _parse_response(self, text, allowed_cuts, top_n):

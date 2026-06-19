@@ -300,6 +300,10 @@ Transcript excerpt: {transcript_excerpt[:1200]}
         
         # 5.1 Heuristic Scoring
         scorer_cfg = dict(self.v2_config)
+        # Merge root-level scoring config (llm_hook_scorer, etc.)
+        root_scoring = self.config.get("scoring", {}) if isinstance(self.config, dict) else {}
+        if root_scoring:
+            scorer_cfg["scoring"] = root_scoring
         scorer_cfg["niche"] = self.niche
         scorer = CandidateScorer(config=scorer_cfg)
         scored_candidates = scorer.score_candidates(candidates, job_dir=self.job_dir)
@@ -324,6 +328,9 @@ Transcript excerpt: {transcript_excerpt[:1200]}
              
         # Save Final output
         moments = []
+        # ── Narrative Completeness Validation ──
+        total_chunks_raw = chunks_with_topics if isinstance(chunks_with_topics, list) else []
+        from modules.narrative_completeness import validate_clip_boundaries
         for i, clip in enumerate(final_clips):
             # If from Reranker, format might be slightly different key names
             start = clip.get('final_start', clip.get('start'))
@@ -331,17 +338,42 @@ Transcript excerpt: {transcript_excerpt[:1200]}
             text = clip.get('text', "")
             score = clip.get('score', 0)
             reason = clip.get('reason', f"Rank #{clip.get('rank', i+1)}")
+            narrative_complete = bool(clip.get('narrative_complete', False))
             llm_hook_text = clip.get('llm_hook_text')
             if not llm_hook_text:
                 llm_hook_text = clip.get('hook_text')
             hook_source = "llm_scorer" if llm_hook_text else None
             llm_signals = self._normalize_llm_signals(clip.get("llm_signals", []))
             candidate_title = self._build_candidate_title(clip, rank=(i + 1))
-            
+
+            # Post-validate boundaries against narrative completeness
+            boundary_check = validate_clip_boundaries(
+                transcript_text=text,
+                start_time=float(start),
+                end_time=float(end),
+                chunks=total_chunks_raw,
+            )
+            if not boundary_check["is_valid"]:
+                logger.warning(
+                    f"⚠️ Clip {i+1}: Narrative completeness check FAILED — "
+                    f"{boundary_check.get('reason', 'unknown')} "
+                    f"(score={boundary_check.get('completeness_score', 0):.2f})"
+                )
+            if not narrative_complete and boundary_check["is_valid"]:
+                logger.info(
+                    f"📝 Clip {i+1}: LLM says incomplete, but structure check PASSES — "
+                    f"keeping (score={boundary_check.get('completeness_score', 0):.2f})"
+                )
+
+            duration_sec = float(end) - float(start)
+            if duration_sec < 25:
+                logger.warning(f"⚠️ Clip {i+1}: Duration {duration_sec:.1f}s — too short, may feel truncated")
+
             moments.append({
                 "index": i+1,
                 "start": float(start),
                 "end": float(end),
+                "duration_sec": duration_sec,
                 "label": f"Viral Highlight {i+1}",
                 "score": score,
                 "text": text,
@@ -355,6 +387,9 @@ Transcript excerpt: {transcript_excerpt[:1200]}
                 "niche": self.niche,
                 "niche_confidence": self.niche_meta.get("confidence"),
                 "niche_source": self.niche_meta.get("source"),
+                "narrative_complete": narrative_complete,
+                "completeness_score": boundary_check.get("completeness_score", 0.0),
+                "completeness_check": boundary_check.get("reason", ""),
             })
             
         moments_path = self.job_dir / "moments.json"

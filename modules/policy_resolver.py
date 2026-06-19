@@ -51,8 +51,8 @@ def resolve_duration_contract(config: Dict[str, Any] | None) -> Dict[str, Any]:
     intro_padding = max(0.0, _safe_float(clip_intro.get("freeze_padding_sec"), 0.15 if intro_enabled else 0.0))
 
     # Core candidates defaults first.
-    core_min_default = _safe_float(cb.get("min_duration"), _safe_float(framing.get("min_clip_duration"), 15.0))
-    core_max_default = _safe_float(cb.get("max_duration"), _safe_float(framing.get("max_clip_duration"), 60.0))
+    core_min_default = _safe_float(cb.get("min_duration"), _safe_float(framing.get("min_clip_duration"), 30.0))
+    core_max_default = _safe_float(cb.get("max_duration"), _safe_float(framing.get("max_clip_duration"), 180.0))
 
     # Total constraints for final rendered output (core + intro + padding).
     min_total = _safe_float(upload_gate.get("min_duration_sec"), core_min_default)

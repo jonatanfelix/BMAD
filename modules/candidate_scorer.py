@@ -8,6 +8,7 @@ from modules.selection_feedback.use_cases.evaluate_audience_fit import (
     EvaluateAudienceFitInput,
     EvaluateAudienceFitUseCase,
 )
+from modules.hook_scorer_v8 import score_hook_window_scan as score_hook_with_llm
 
 logger = logging.getLogger(__name__)
 
@@ -133,150 +134,8 @@ LLM_SCORE_UNAVAILABLE_RESULT = {
 }
 
 
-class _GeminiCliCaller:
-    def call(
-        self,
-        model: str,
-        system: str,
-        user: str,
-        temperature: float = 0.1,
-        max_tokens: int = 150,
-        timeout: int = 10,
-    ) -> str:
-        # Temperature/max_tokens are best-effort; Gemini CLI may ignore them.
-        try:
-            import os
-            import subprocess
-
-            cmd0 = "gemini.cmd" if os.name == "nt" else "gemini"
-            run_cmd = [cmd0, "--prompt", "-"]
-            if model:
-                run_cmd.extend(["--model", str(model)])
-
-            prompt = f"SYSTEM:\n{system}\n\nUSER:\n{user}\n"
-            try:
-                p = subprocess.run(
-                    run_cmd,
-                    input=prompt,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    timeout=float(timeout or 10),
-                )
-            except FileNotFoundError:
-                # Fallback: try without .cmd
-                run_cmd[0] = "gemini"
-                p = subprocess.run(
-                    run_cmd,
-                    input=prompt,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    timeout=float(timeout or 10),
-                )
-
-            if int(getattr(p, "returncode", 1) or 1) != 0:
-                raise RuntimeError((p.stderr or p.stdout or "gemini_cli_failed").strip())
-            return (p.stdout or "").strip()
-        except Exception as e:
-            raise e
-
-
-gemini_cli = _GeminiCliCaller()
-
-
-def score_hook_with_llm(
-    candidate: dict,
-    clip_idx: int,
-    niche: str,
-    niche_smart_v2: dict | None,
-    llm_config: dict,
-) -> dict:
-    try:
-        hook_text = extract_hook_text(candidate, max_sec=8.0)
-        if not hook_text:
-            logger.warning(f"[LLM_SCORER] Clip {clip_idx}: no hook text, skipping LLM")
-            return {**LLM_SCORE_UNAVAILABLE_RESULT, "reason": "no_hook_text"}
-
-        # Load few-shot examples
-        if niche_smart_v2 and "hook_examples_strong" in niche_smart_v2:
-            strong_examples = niche_smart_v2["hook_examples_strong"]
-            weak_examples = niche_smart_v2.get("hook_examples_weak", GENERIC_FALLBACK_WEAK)
-        else:
-            strong_examples = GENERIC_FALLBACK_STRONG
-            weak_examples = GENERIC_FALLBACK_WEAK
-
-        strong_fmt = "\n".join(f'- "{e}"' for e in strong_examples)
-        weak_fmt = "\n".join(f'- "{e}"' for e in weak_examples)
-
-        system_prompt = f"""You are a YouTube Shorts hook quality classifier \
-for Indonesian-language content. Evaluate the first 8 seconds of a video \
-transcript and score how effective it is as a hook for retaining viewers.
-
-A hook is effective when it creates an immediate psychological need to keep \
-watching. The viewer must feel curiosity, urgency, or fear of missing out \
-within the first 3 seconds.
-
-Scoring criteria (each 1-10):
-- curiosity_gap: Creates need to know what happens next?
-- emotional_pull: Urgency, surprise, fear, excitement present?
-- specificity: Numbers, names, or concrete claims present?
-- value_clarity: Obvious what the viewer gains by watching?
-
-Niche context: {niche}
-
-STRONG hook examples for this niche (score 8-10):
-{strong_fmt}
-
-WEAK hook examples for this niche (score 1-4):
-{weak_fmt}
-
-Rules:
-- Score TEXT content only, not production quality
-- Indonesian slang (gue, lo, nggak, nyesel, parah) is normal, not a penalty
-- A hook starting mid-sentence is NOT automatically weak
-- Respond ONLY with valid JSON. No markdown. No code blocks. No text outside JSON.
-
-Response format (strict):
-{{"hook_score": 7.2, "verdict": "moderate", "signals": ["curiosity_gap"], \
-"reason": "max 15 words", "confidence": "high"}}
-
-verdict mapping:
-  strong: hook_score >= 7.5
-  moderate: hook_score 5.0-7.4
-  weak: hook_score 3.0-4.9
-  reject: hook_score < 3.0"""
-
-        user_message = f"Niche: {niche}\n\nHook text (first 8 seconds):\n{hook_text}"
-
-        raw = gemini_cli.call(
-            model=llm_config.get("model", "gemini-2.5-flash"),
-            system=system_prompt,
-            user=user_message,
-            temperature=0.1,
-            max_tokens=150,
-            timeout=llm_config.get("timeout_sec", 10),
-        )
-
-        clean = sanitize_llm_json(raw)
-        result = json.loads(clean)
-
-        # Validate required keys
-        if "hook_score" not in result or "verdict" not in result:
-            raise ValueError(f"Missing required keys in LLM response: {result}")
-
-        # Clamp score to valid range
-        result["hook_score"] = max(1.0, min(10.0, float(result["hook_score"])))
-        result["hook_text"] = hook_text
-        result["signals"] = normalize_llm_signals(result.get("signals", []))
-        return result
-
-    except json.JSONDecodeError as e:
-        logger.warning(f"[LLM_SCORER] Clip {clip_idx}: JSON parse failed: {e}")
-        return {**LLM_SCORE_UNAVAILABLE_RESULT, "reason": "json_parse_error"}
-    except Exception as e:
-        logger.warning(f"[LLM_SCORER] Clip {clip_idx}: {type(e).__name__}: {str(e)[:80]}")
-        return {**LLM_SCORE_UNAVAILABLE_RESULT, "reason": str(e)[:50]}
+# score_hook_with_llm is now imported from modules.hook_scorer_v8
+# (score_hook_window_scan) — see top of file for import
 
 
 def apply_diversity_filter(

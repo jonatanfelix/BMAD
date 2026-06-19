@@ -109,7 +109,7 @@ def substitute_env_vars(config):
         return config
 
 def load_config():
-    config_path = Path("config/app_config.yaml")
+    config_path = Path(__file__).parent / "config" / "app_config.yaml"
     if not config_path.exists():
         raise FileNotFoundError("Config file missing: config/app_config.yaml")
     
@@ -122,6 +122,17 @@ def load_config():
     if tg.get("enabled") and (not token or token.startswith("${") or ":" not in token):
         print(f"⚠️ WARNING: Telegram Token Invalid ('{token}'). Disabling Telegram Approval to prevent crash.")
         config["telegram"]["enabled"] = False
+
+    # Fix: Inject ffmpeg/ffprobe from config path into PATH
+    # All subprocess calls (subprocess.run, Popen) inherit os.environ
+    ffmpeg_path = config.get("hardware", {}).get("ffmpeg_path", "")
+    if ffmpeg_path:
+        tools_dir = str(Path(ffmpeg_path).parent)
+        if os.path.isdir(tools_dir):
+            current_path = os.environ.get("PATH", "")
+            if tools_dir not in current_path:
+                os.environ["PATH"] = tools_dir + os.pathsep + current_path
+                print(f"🔧 Injected ffmpeg tools into PATH: {tools_dir}")
 
     return config
 
