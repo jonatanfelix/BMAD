@@ -51,9 +51,9 @@ def _normalize_tags(raw_tags):
 def _safe_json_object(raw):
     if isinstance(raw, dict):
         return raw
-    from modules.hook_validator import _extract_json_object
+    from modules.utils import extract_json_object
 
-    return _extract_json_object(str(raw or ""))
+    return extract_json_object(str(raw or ""))
 
 
 def _seo_generation_cfg(config: dict | None) -> dict:

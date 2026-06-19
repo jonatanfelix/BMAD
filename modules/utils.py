@@ -1,11 +1,13 @@
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from datetime import datetime
 from datetime import datetime
 import signal
 import time
+from typing import Any, Dict
 
 class JobCancelledException(Exception):
     """Raised when job is cancelled by user."""
@@ -118,6 +120,34 @@ class StateManager:
         state = self.load()
         state["status"] = str(status)
         self.atomic_write(state)
+
+def extract_json_object(raw: str) -> Dict[str, Any]:
+    """Parse a JSON object from an LLM response string.
+
+    Tolerates markdown code fences, leading/trailing prose, and trailing
+    commas. Raises ValueError with a short reason token on parse failure.
+    Moved here from modules.hook_validator (was private, now public).
+    """
+    s = str(raw or "").strip()
+    if not s:
+        raise ValueError("EMPTY_LLM_RESPONSE")
+
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.DOTALL)
+    if m:
+        s = m.group(1).strip()
+    else:
+        start = s.find("{")
+        end = s.rfind("}")
+        if start == -1 or end == -1 or end <= start:
+            raise ValueError("LLM_JSON_NOT_FOUND")
+        s = s[start : end + 1]
+
+    s = re.sub(r",\s*([}\]])", r"\1", s)
+    obj = json.loads(s)
+    if not isinstance(obj, dict):
+        raise ValueError("LLM_JSON_NOT_OBJECT")
+    return obj
+
 
 def safe_delete(file_path, base_dir):
     """Only delete files within allowed directory"""

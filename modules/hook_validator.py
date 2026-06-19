@@ -11,6 +11,10 @@ from pathlib import Path
 from typing import Any, Dict
 
 from modules.policy_resolver import resolve_retry_policy
+from modules.utils import extract_json_object
+
+# DEPRECATED: use extract_json_object from modules.utils (public re-export).
+_extract_json_object = extract_json_object
 
 
 LEADING_FILLERS = {
@@ -716,28 +720,6 @@ def _resolve_gemini_model(config: Dict[str, Any], llm_cfg: Dict[str, Any]) -> st
     return model or "gemini-2.5-flash"
 
 
-def _extract_json_object(raw: str) -> Dict[str, Any]:
-    s = str(raw or "").strip()
-    if not s:
-        raise ValueError("EMPTY_LLM_RESPONSE")
-
-    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.DOTALL)
-    if m:
-        s = m.group(1).strip()
-    else:
-        start = s.find("{")
-        end = s.rfind("}")
-        if start == -1 or end == -1 or end <= start:
-            raise ValueError("LLM_JSON_NOT_FOUND")
-        s = s[start : end + 1]
-
-    s = re.sub(r",\s*([}\]])", r"\1", s)
-    obj = json.loads(s)
-    if not isinstance(obj, dict):
-        raise ValueError("LLM_JSON_NOT_OBJECT")
-    return obj
-
-
 def _gemini_cli_call(prompt: str, model: str, timeout_sec: int) -> str:
     cmd0 = "gemini.cmd" if os.name == "nt" else "gemini"
     run_cmd = [cmd0, "--prompt", "-"]
@@ -920,7 +902,7 @@ def _9router_grade(prompt: str, model: str = "flash", timeout_sec: int = 90) -> 
         raw_text = r.json().get("choices", [{}])[0].get("message", {}).get("content", "")
         if not raw_text:
             raise RuntimeError("9router_empty_output")
-        return _extract_json_object(raw_text)
+        return extract_json_object(raw_text)
     except requests.RequestException as e:
         raise RuntimeError(f"9router_failed: {e}")
 
@@ -935,11 +917,11 @@ def _grade_with_provider(
     p = str(provider or "").strip().lower()
     if p == "gemini_cli":
         raw = _gemini_cli_call(prompt, model=model or "gemini-2.5-flash", timeout_sec=timeout_sec)
-        return _extract_json_object(raw)
+        return extract_json_object(raw)
 
     if p in {"openclaw_glm47", "openclaw_glm", "openclaw"}:
         raw = _openclaw_glm_call(prompt, grader_cfg=grader_cfg, timeout_sec=timeout_sec)
-        return _extract_json_object(raw)
+        return extract_json_object(raw)
 
     if p == "9router":
         return _9router_grade(prompt, model=model or "gaspol", timeout_sec=timeout_sec)
@@ -1214,7 +1196,7 @@ def _generate_hook_with_llm(
                 previous_feedback=previous_feedback,
             )
             gen_raw = _gemini_cli_call(gen_prompt, model=gen_model, timeout_sec=gen_timeout_sec)
-            gen_obj = _extract_json_object(gen_raw)
+            gen_obj = extract_json_object(gen_raw)
 
             hook_text = _normalize_generated_hook(str(gen_obj.get("hook_text") or ""), min_words=min_words, max_words=max_words)
             if not hook_text:

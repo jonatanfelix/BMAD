@@ -5,7 +5,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from modules.hook_validator import _extract_json_object, _openclaw_glm_call
+from modules.utils import extract_json_object
+from modules.hook_validator import _openclaw_glm_call
 
 
 REASON_ENUM = {
@@ -256,5 +257,5 @@ def grade_pre_render_transcript(
     )
 
     raw = _openclaw_glm_call(prompt, grader_cfg=grader_cfg, timeout_sec=timeout_sec)
-    obj = _extract_json_object(raw)
+    obj = extract_json_object(raw)
     return _normalize_grade(obj)
