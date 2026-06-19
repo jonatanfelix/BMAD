@@ -1,6 +1,5 @@
 import logging
 import sys
-print(f"LOADING RUNNER FROM {__file__}")
 from pathlib import Path
 import time
 import random
@@ -15,10 +14,6 @@ if sys.platform == "win32":
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
 
-print("\n\n" + "="*50)
-print("!!! LOADED NEW RUNNER.PY V3.2 (IPC MODE) !!!")
-print("="*50 + "\n\n")
-
 # Add project root to path
 sys.path.append(str(Path(__file__).parent))
 
@@ -31,10 +26,6 @@ from modules.legacy.transcriber import transcribe_audio
 from modules.subtitle_generator import SubtitleGenerator
 from modules.renderer import render
 from modules.telegram_bot import TelegramApprovalBot
-from pathlib import Path
-import yaml
-import time
-import os
 import shutil
 import hashlib
 import json
@@ -50,15 +41,6 @@ def extract_resolution(filename):
         pass
     return None, None
 
-def _run_v2_pipeline_process(cfg, f_aud, j_dir, nch, prov, q):
-    """Top-level function for multiprocessing SmartPipelineV2 to avoid CTranslate2 crashes and pickle bugs"""
-    try:
-        from modules.smart_pipeline_v2 import SmartPipelineV2
-        pipeline = SmartPipelineV2(cfg, f_aud, j_dir, niche=nch)
-        res = pipeline.run(progress_callback=None, llm_provider=prov)
-        q.put(res)
-    except Exception as e:
-        q.put({"success": False, "error": str(e)})
 from modules.legacy.moment_selector import LocalPreFilter
 from modules.legacy.llm_provider import GroqProvider, GeminiProvider, LocalProvider, get_provider, ViralClipDetector, ClipCandidate
 from modules.selection_feedback.use_cases.persist_upload_feature_history import (
