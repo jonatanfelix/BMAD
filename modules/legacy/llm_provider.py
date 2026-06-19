@@ -358,6 +358,12 @@ def get_provider(settings: Dict) -> LLMProvider:
         except Exception as e:
             logger.warning(f"Gemini CLI provider failed to initialize: {e}. Falling back to local.")
             return LocalProvider()
+    elif provider_name == "9router":
+        try:
+            return NineRouterProvider(settings)
+        except Exception as e:
+            logger.warning(f"9Router provider failed to initialize: {e}. Falling back to local.")
+            return LocalProvider()
     else:
         return LocalProvider()
 
@@ -765,6 +771,201 @@ Return JSON array:
             if not json_match: return []
             return json.loads(json_match.group())
         except: return []
+
+
+class NineRouterProvider(LLMProvider):
+    """9Router LLM provider using OpenAI-compatible API at local proxy."""
+
+    _HARDCODED_KEY = "***REMOVED***"
+
+    def __init__(self, config: Dict = None):
+        self.api_key = os.environ.get("NINEROUTER_API_KEY") or self._HARDCODED_KEY
+        self.endpoint = "http://127.0.0.1:20128/v1/chat/completions"
+        self.model = "thinking"
+        if config:
+            self.model = config.get("moment_selection", {}).get("9router", {}).get("model", self.model)
+        self.cost_per_call = 0.0
+        logger.info(f"NineRouterProvider initialized: model={self.model}, endpoint={self.endpoint}")
+
+    def _post(self, messages: list, max_tokens: int = 2000, temperature: float = 0.1, timeout: int = 90) -> dict:
+        try:
+            import requests
+            payload = {
+                "model": self.model,
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+            }
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
+            r = requests.post(self.endpoint, json=payload, headers=headers, timeout=timeout)
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException as e:
+            logger.error(f"9Router request failed: {e}")
+            raise
+
+    def generate_content(self, prompt: str) -> Any:
+        logger.info(f"9Router call: model={self.model}, prompt_len={len(prompt)}")
+        try:
+            data = self._post(
+                messages=[
+                    {"role": "system", "content": "You are a viral content expert analysis AI."},
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=2000,
+                temperature=0.1,
+            )
+            return data
+        except Exception as e:
+            logger.error(f"NineRouterProvider generate_content failed: {e}")
+            raise
+
+    def get_ranked_moments(self, candidates: List[Dict], config: Dict) -> List[Dict]:
+        if not candidates:
+            return []
+        if len(candidates) > 15:
+            candidates = candidates[:15]
+
+        try:
+            start_time = time.time()
+            prompt = self._build_ranking_prompt(candidates, config)
+            logger.info(f"9Router call: model={self.model}, prompt_len={len(prompt)}")
+
+            response = self._post(
+                messages=[
+                    {"role": "system", "content": "You are a video editing expert. Rate moment quality."},
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=1000,
+                temperature=0.1,
+                timeout=90,
+            )
+            duration = time.time() - start_time
+            raw_content = response.get("choices", [{}])[0].get("message", {}).get("content", "")
+            ranked = self._parse_response(raw_content, candidates)
+
+            if len(ranked) < len(candidates):
+                try:
+                    seen = {int(r.get("id")) for r in ranked if isinstance(r, dict) and r.get("id") is not None}
+                except Exception:
+                    seen = set()
+                for c in candidates:
+                    try:
+                        cid = int(c.get("id"))
+                    except Exception:
+                        continue
+                    if cid in seen:
+                        continue
+                    ranked.append({**c, "score": 50, "reason": "9Router returned partial output; filled by fallback"})
+
+            logger.info(
+                f"NineRouterProvider: ranked {len(candidates)} candidates in {duration:.2f}s, "
+                f"cost=${self.cost_per_call:.4f}"
+            )
+            return ranked
+
+        except Exception as e:
+            logger.error(f"9Router ranking failed: {str(e)}")
+            return [
+                {**c, "score": 50, "reason": f"9Router Error: {str(e)[:50]}"}
+                for c in candidates
+            ]
+
+    def _build_ranking_prompt(self, candidates: List[Dict], config: Dict = None) -> str:
+        candidates_text = ""
+        for c in candidates:
+            segments_str = "\\n".join(
+                f"    [{s.get('local_id', 0)}] ({s.get('start',0):.1f}s - {s.get('end',0):.1f}s): {s.get('text', '').strip()}"
+                for s in c.get("segments", [])
+            )
+            candidates_text += f"\n--- CANDIDATE WINDOW {c['id']} ---\n{segments_str}\n"
+
+        content_type = "general"
+        specialized_instruction = "Identify the single most VIRAL contiguous clip."
+        if config:
+            content_type = config.get("moment_selection", {}).get("content_type", "general")
+            prompts = config.get("moment_selection", {}).get("prompts", {})
+            specialized_instruction = prompts.get(content_type, prompts.get("general", specialized_instruction))
+
+        prompt = f"""Analyze the following video transcript windows (each approx 3 minutes).
+{specialized_instruction}
+
+CONSTRAINTS:
+1. Clip duration must be between 30 and 180 seconds.
+2. Clip must have a coherent topic (start and end on natural boundaries).
+3. Do not cut off mid-sentence.
+
+CANDIDATE DATA:
+{candidates_text}
+
+Return JSON array with ONE best clip per candidate window (or skip if bad):
+[
+  {{ 
+    "window_id": <candidate_id>, 
+    "score": <1-100 viral score>, 
+    "start_segment_id": <id of first segment to include>,
+    "end_segment_id": <id of last segment to include>,
+    "reason": "<why this specific range?>"
+  }},
+  ...
+]
+
+Sort by score descending. Return valid JSON only.
+"""
+        return prompt
+
+    def _parse_response(self, response_text: str, candidates: List[Dict]) -> List[Dict]:
+        import re
+        try:
+            json_match = re.search(r"\[.*\]", response_text, re.DOTALL)
+            if not json_match:
+                raise ValueError("No JSON found in response")
+            ranked_data = json.loads(json_match.group())
+            cand_map = {c["id"]: c for c in candidates}
+            final_results = []
+            for item in ranked_data:
+                win_id = item.get("window_id")
+                if win_id not in cand_map:
+                    continue
+                candidate = cand_map[win_id].copy()
+                segments = candidate.get("segments", [])
+                start_id = item.get("start_segment_id")
+                end_id = item.get("end_segment_id")
+                if start_id is not None and end_id is not None:
+                    start_seg = next((s for s in segments if s.get("local_id") == start_id), None)
+                    end_seg = next((s for s in segments if s.get("local_id") == end_id), None)
+                    if start_seg and end_seg:
+                        candidate["start"] = start_seg["start"]
+                        candidate["end"] = end_seg["end"]
+                        chosen_segs = [s for s in segments if start_id <= s.get("local_id", -1) <= end_id]
+                        candidate["transcript"] = " ".join([s.get("text", "").strip() for s in chosen_segs])
+                candidate["score"] = item.get("score", 0)
+                candidate["reason"] = item.get("reason", "No reason provided")
+                final_results.append(candidate)
+            final_results.sort(key=lambda x: x["score"], reverse=True)
+            return final_results
+        except Exception as e:
+            logger.error(f"Failed to parse 9Router response: {str(e)}")
+            return []
+
+    def validate_connection(self) -> bool:
+        try:
+            import requests
+            r = requests.get(
+                "http://127.0.0.1:20128/v1/models",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                timeout=10,
+            )
+            return r.status_code == 200
+        except Exception as e:
+            logger.error(f"9Router connection validation failed: {e}")
+            return False
+
+    def estimate_cost(self) -> float:
+        return self.cost_per_call
 
 
 class GeminiProvider(LLMProvider):

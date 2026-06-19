@@ -7,7 +7,7 @@ logger = logging.getLogger("modules.config")
 class ConfigValidator:
     """Validates runtime configuration overrides."""
     
-    VALID_PROVIDERS = ["gemini_cli", "groq", "gemini", "local"]
+    VALID_PROVIDERS = ["gemini_cli", "groq", "gemini", "local", "9router"]
     
     @staticmethod
     def validate(options: Dict[str, Any]) -> Dict[str, Any]:

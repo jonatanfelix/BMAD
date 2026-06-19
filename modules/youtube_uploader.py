@@ -65,6 +65,40 @@ def _seo_generation_cfg(config: dict | None) -> dict:
     return seo
 
 
+def _9router_seo_call(prompt: str, model: str = "gaspol", timeout_sec: int = 90):
+    """Call 9Router for SEO metadata generation/review via OpenAI-compatible API."""
+    import requests
+    import logging
+    logger = logging.getLogger(__name__)
+    api_key = os.environ.get("NINEROUTER_API_KEY") or "***REMOVED***"
+    logger.info(f"9Router call: model={model}, prompt_len={len(prompt)}")
+    try:
+        r = requests.post(
+            "http://127.0.0.1:20128/v1/chat/completions",
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": "You are a YouTube Shorts SEO metadata expert. Respond with JSON only."},
+                    {"role": "user", "content": prompt},
+                ],
+                "max_tokens": 2000,
+                "temperature": 0.1,
+            },
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            timeout=float(timeout_sec or 90),
+        )
+        r.raise_for_status()
+        raw_text = r.json().get("choices", [{}])[0].get("message", {}).get("content", "")
+        if not raw_text:
+            raise RuntimeError("9router_empty_output")
+        return _safe_json_object(raw_text)
+    except requests.RequestException as e:
+        raise RuntimeError(f"9router_failed: {e}")
+
+
 def _seo_llm_json_call(provider_name: str, model_name: str, prompt: str, timeout_sec: int, config: dict | None):
     provider_key = str(provider_name or "gemini_cli").strip().lower()
     model_key = str(model_name or "").strip()
@@ -73,6 +107,9 @@ def _seo_llm_json_call(provider_name: str, model_name: str, prompt: str, timeout
 
         raw = _openclaw_glm_call(prompt, {"model": model_key}, timeout_sec)
         return _safe_json_object(raw)
+
+    if provider_key == "9router":
+        return _9router_seo_call(prompt, model=model_key or "gaspol", timeout_sec=timeout_sec)
 
     cmd0 = "gemini.cmd" if os.name == "nt" else "gemini"
     run_cmd = [cmd0, "--prompt", "-"]

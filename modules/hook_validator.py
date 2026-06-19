@@ -886,6 +886,40 @@ PY"""
     return out
 
 
+def _9router_grade(prompt: str, model: str = "flash", timeout_sec: int = 90) -> Dict[str, Any]:
+    """Call 9Router for hook grading via OpenAI-compatible API."""
+    import requests
+    import logging
+    logger = logging.getLogger(__name__)
+    api_key = os.environ.get("NINEROUTER_API_KEY") or "***REMOVED***"
+    logger.info(f"9Router call: model={model}, prompt_len={len(prompt)}")
+    try:
+        r = requests.post(
+            "http://127.0.0.1:20128/v1/chat/completions",
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": "You are a hook quality grader. Respond with JSON only."},
+                    {"role": "user", "content": prompt},
+                ],
+                "max_tokens": 500,
+                "temperature": 0.1,
+            },
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            timeout=float(max(20, timeout_sec or 90)),
+        )
+        r.raise_for_status()
+        raw_text = r.json().get("choices", [{}])[0].get("message", {}).get("content", "")
+        if not raw_text:
+            raise RuntimeError("9router_empty_output")
+        return _extract_json_object(raw_text)
+    except requests.RequestException as e:
+        raise RuntimeError(f"9router_failed: {e}")
+
+
 def _grade_with_provider(
     prompt: str,
     provider: str,
@@ -901,6 +935,9 @@ def _grade_with_provider(
     if p in {"openclaw_glm47", "openclaw_glm", "openclaw"}:
         raw = _openclaw_glm_call(prompt, grader_cfg=grader_cfg, timeout_sec=timeout_sec)
         return _extract_json_object(raw)
+
+    if p == "9router":
+        return _9router_grade(prompt, model=model or "gaspol", timeout_sec=timeout_sec)
 
     raise RuntimeError(f"HOOK_GRADE_PROVIDER_UNSUPPORTED:{provider}")
 
